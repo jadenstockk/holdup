@@ -1,0 +1,30 @@
+// One program: the command you talk to, and with `run`, the background service.
+import Foundation
+import Darwin
+
+_ = (base, socketPath, hostsPath, adminFile, aiURL, clockOffset)   // take the options out of `args` first
+do {
+    switch args.first {
+    case "run":
+        try serve(); log("started")
+        while true { lock.lock(); attempt("tick") { try tick() }; lock.unlock(); sleep(3) }
+    case "check": _ = try loadConfig(); print("settings OK")
+    case "key":   // typed by the user, never shown
+        guard let p = getpass("OpenRouter API key (hidden): ") else { throw Fail("no key") }
+        let k = String(cString: p).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard k.hasPrefix("sk-or-") else { throw Fail("that doesn't look like an OpenRouter key (sk-or-...)") }
+        let path = base + "/openrouter.key"; unlink(path)
+        let fd = open(path, O_WRONLY | O_CREAT | O_EXCL, 0o600)
+        guard fd >= 0 else { throw Fail("could not save the key. Use sudo.") }
+        _ = k.withCString { write(fd, $0, strlen($0)) }; close(fd); print("Key saved.")
+    case "pause":
+        guard args.count == 2, let m = Int(args[1]), (0...480).contains(m) else { throw Fail("usage: holdup pause MINUTES (0 ends a break)") }
+        _ = try call(Request(cmd: "pause", minutes: m)); print(m == 0 ? "Break ended" : "Break for \(m) minutes")
+    case "release":   // used by the uninstaller, after the service has stopped
+        let c = try loadConfig(); var s = loadState()
+        s.grants = []; try restoreAdmin(c.user, &s); try setHosts([]); try unlockFolders(&s) { _ in true }
+        guard s.folders.isEmpty else { throw Fail("could not restore: \(s.folders.map(\.path))") }
+        print("Everything restored.")
+    default: try cli()
+    }
+} catch { say("\(error)", red); exit(1) }

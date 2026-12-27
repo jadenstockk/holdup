@@ -1,0 +1,11 @@
+# build output
+/holdup
+
+# personal: your settings and history
+config.json
+requests-backup.jsonl
+*.key
+.DS_Store
+
+# an old copy, if one appears
+/unilock/
