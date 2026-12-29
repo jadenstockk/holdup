@@ -25,15 +25,29 @@ Not studying? Say no when setup asks, and you get focus hours for work instead. 
 
 ## Install
 
-You need a Mac with macOS 14 or later, Apple's command line tools (`xcode-select --install`) and an [OpenRouter](https://openrouter.ai/keys) key. Using the AI costs money on your OpenRouter account, so give the key a small spending limit.
+You need an Apple silicon Mac with macOS 26 or later. It's free, with no account and no key: Apple Intelligence on your Mac does the judging.
 
 ```bash
+xcode-select --install    # Apple's command line tools, if you don't have them
+git clone https://github.com/jadenstockk/holdup.git
+cd holdup
 ./install.sh
 ```
 
-It asks a few questions, then for an administrator's password. A little hand appears in your menu bar. Click it to ask for something, see what's left, or check your active time.
+It asks a few questions, then for an administrator's password. If your Mac is still downloading Apple Intelligence, setup tells you and can wait with you. A little hand appears in your menu bar. Click it to ask for something, see what's left, or check your active time.
 
 Remove it with `sudo ./uninstall.sh`, which restores everything. Your settings and log are saved in this folder, so installing again picks up where you left off.
+
+### Prefer a stronger AI, or have an older Mac?
+
+Apple's on-device model is small, so it can be easier to talk round. You can use any [OpenRouter](https://openrouter.ai/keys) model instead, on macOS 14 or later. That costs a little per request, so give the key a small spending limit.
+
+```bash
+holdup ai anthropic/claude-sonnet-5.6
+sudo holdup key
+```
+
+`holdup ai apple` switches back. On a Mac that can't run Apple Intelligence, setup suggests OpenRouter by itself.
 
 ## Use
 
@@ -45,6 +59,7 @@ Remove it with `sudo ./uninstall.sh`, which restores everything. Your settings a
 | `holdup time` | Active screen time today, or `holdup time week` |
 | `holdup log` | Past requests and patterns |
 | `holdup emergency` | One short pass per mode, without the AI |
+| `holdup ai` | Who judges your requests, and whether it's ready |
 | `holdup modes` | See your schedule |
 | `holdup set bedtime 22:30-06:00 daily` | Change a mode, or make a new one |
 | `holdup holiday 2027-02-07` | Gentler rules until that day |
@@ -96,7 +111,7 @@ Run `holdup config > my.json`, edit it, then `holdup apply my.json`.
 - **modes**: times, days, what they block, limits, `rules`, which guide the AI in plain words, `holiday`, and `nudges`, the lines its popups use
 - **about**, **firstName**, **nudges**: who you are, and lines for popups
 - **resources**: groups of `apps` (bundle ids), `websites`, `folders` and `commands`. `"~/Projects/*"` style folders are written in full, like `/Users/you/Projects/*`
-- **model**: any OpenRouter model with structured outputs
+- **model**: `apple`, or any OpenRouter model with structured outputs
 - **calendars**, **reminderLists**: names to read. Empty means all
 
 If two modes overlap, the first one listed wins.
@@ -105,7 +120,9 @@ To find an app's bundle id: `osascript -e 'id of app "Safari"'`
 
 ## Privacy
 
-Each request sends OpenRouter your messages, what you wrote about yourself, recent requests, and the titles and times of your reminders and next two weeks of calendar events. It asks for providers that don't collect data. Nothing else leaves your Mac. The key and log are readable only by an administrator.
+With Apple Intelligence, requests are judged on your Mac and nothing leaves it.
+
+If you choose OpenRouter, each request sends it your messages, what you wrote about yourself, recent requests, and the titles and times of your reminders and next two weeks of calendar events. It asks for providers that don't collect data. The key and log are readable only by an administrator.
 
 Active screen time is never sent anywhere, including to the AI. It keeps app names, and site names if you turn that on, never pages or titles. It is stored for 90 days in `~/Library/Application Support/Holdup`, readable only by you.
 
@@ -115,7 +132,8 @@ Active screen time is never sent anywhere, including to the AI. It keeps app nam
 |---|---|
 | `Catalog.swift` | What setup offers to block, and ready-made modes. Start here to add your own |
 | `Schedule.swift` | When modes run, and when settings are locked |
-| `Judge.swift` | The AI prompt, and the limits applied to its answers |
+| `Judge.swift` | The OpenRouter prompt, and the limits applied to every answer |
+| `Apple.swift` | Apple Intelligence: whether it's ready, its shorter prompt, and asking it |
 | `Enforce.swift` | Blocking apps, sites and folders, and admin rights |
 | `Server.swift` | The service the command talks to |
 | `App.swift`, `Popup.swift` | The menu bar app and its reminder card |
