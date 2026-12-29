@@ -1,0 +1,3 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="172 262 592 592" width="18" height="18">
+<mask id="face"><rect x="0" y="0" width="1024" height="1024" fill="#fff"/><ellipse cx="440" cy="640" rx="34" ry="38" fill="#000"/><ellipse cx="604" cy="640" rx="34" ry="38" fill="#000"/></mask>
+<g mask="url(#face)"><g fill="#000"><rect x="306" y="352" width="82" height="288" rx="41.0"/><rect x="424" y="292" width="84" height="348" rx="42.0"/><rect x="542" y="304" width="84" height="336" rx="42.0"/><rect x="654" y="372" width="82" height="268" rx="41.0"/><path d="M306 560 Q306 512 354 512 H691 Q736 512 736 560 V650 Q736 822 521 822 Q306 822 306 650 Z"/><path d="M196 566 Q176 510 224 492 Q264 480 290 522 L352 616 L400 790 Q300 760 262 690 Z" /></g></g></svg>
