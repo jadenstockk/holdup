@@ -1,6 +1,8 @@
-# holdup
+<p align="center"><img src="assets/icon.png" width="150" alt="A sleepy little hand, held up"></p>
+<h1 align="center">holdup</h1>
+<p align="center">Ask before you open it.<br>A gentle Mac blocker you negotiate with, for people who get distracted easily.</p>
 
-Ask before you open it. A small Mac command line tool for people who get distracted easily.
+<p align="center"><img src="assets/menu.png" width="330" alt="The menu bar panel: a session with a countdown, a short conversation and today's active time"></p>
 
 You choose times to protect, such as study hours or bedtime. During them, the apps, websites and folders you picked are blocked. To open one, you tell an AI what you need and why. It knows your calendar, your deadlines and what you said last time. It can open one thing on a timer, or talk you out of it.
 
@@ -23,26 +25,53 @@ You need a Mac with macOS 14 or later, Apple's command line tools (`xcode-select
 ./install.sh
 ```
 
-It asks a few questions, then for an administrator's password. Remove it with `sudo ./uninstall.sh`, which restores everything.
+It asks a few questions, then for an administrator's password. A little hand appears in your menu bar. Click it to ask for something, see what's left, or check your active time.
+
+Remove it with `sudo ./uninstall.sh`, which restores everything. Your settings and log are saved in this folder, so installing again picks up where you left off.
 
 ## Use
 
 | Command | What it does |
 |---|---|
 | `holdup` | See where you are and ask for something |
+| `holdup urgent "why"` | Something live is broken. Works even after a no |
 | `holdup done` | Finish early and get your minutes back |
+| `holdup time` | Active screen time today, or `holdup time week` |
 | `holdup log` | Past requests and patterns |
 | `holdup emergency` | One short pass per mode, without the AI |
 | `holdup modes` | See your schedule |
 | `holdup set bedtime 22:30-06:00 daily` | Change a mode, or make a new one |
+| `holdup holiday 2027-02-07` | Gentler rules until that day |
 | `holdup rules bedtime "..."` | Tell the AI how to judge |
 | `holdup about me.txt` | Tell the AI about you: priorities, traps, what counts as a good reason |
 
 `holdup help` lists everything.
 
-## Popups
+## When something is really broken
 
-A card appears when a session is nearly over, with a countdown and a line about what you were doing. It shrinks to a small timer, and "I'm done" gives back the minutes you didn't use. You also get reminders before a mode starts, and a nudge when one begins or ends. Try `holdup popup`.
+Each mode keeps 15 minutes aside for urgent fixes, on top of the normal allowance. `holdup urgent` skips the wait after a no, but the AI only says yes when something live is broken for real people. One yes opens everything the job needs: the project, the editor and the site an app depends on. If the AI can't be reached, there is still one emergency pass per mode.
+
+## Holidays
+
+`holdup holiday 2027-02-07`, or the menu, makes everything gentler until that day:
+
+- Study modes are off. Evening modes start an hour later, with three times the allowance and longer sessions.
+- The AI leans towards yes, and suggests something away from the screen.
+- You get a nudge after 45 minutes without a break, and at 3 hours in a day.
+
+Then it goes back to normal by itself. Choose what each mode does with `"holiday": "gentle"`, `"off"` or `"same"` in your settings. `holdup breaks 45` and `holdup goal 180` turn on the nudges all year.
+
+## Active screen time
+
+`holdup time` shows where your attention went, not which windows were open. Time counts when a key, click or scroll shows you were there. A pause to read counts if you carry on within two minutes. If you walked away, none of it does. Videos and calls are listed separately, as watching.
+
+`holdup sites on` adds time per website, for Safari, Chrome, Edge, Brave, Vivaldi, Arc and Ardia. Your Mac asks once for each browser. Private windows are skipped in browsers that say which ones they are. Safari doesn't.
+
+## Reminders
+
+<p align="center"><img src="assets/card.png" width="372" alt="A reminder card: 3 minutes left"></p>
+
+A card appears when a session is nearly over, before a mode starts, and when one begins or ends. There is only ever one, and it leaves by itself. The countdown stays in the menu bar. Try `holdup popup`.
 
 ## Making it hard to bypass
 
@@ -58,7 +87,7 @@ Settings lock during a mode and for an hour before one (`editLockMinutes`), so y
 
 Run `holdup config > my.json`, edit it, then `holdup apply my.json`.
 
-- **modes**: times, days, what they block, limits, `rules`, which guide the AI in plain words, and `nudges`, the lines its popups use
+- **modes**: times, days, what they block, limits, `rules`, which guide the AI in plain words, `holiday`, and `nudges`, the lines its popups use
 - **about**, **firstName**, **nudges**: who you are, and lines for popups
 - **resources**: groups of `apps` (bundle ids), `websites`, `folders` and `commands`. `"~/Projects/*"` style folders are written in full, like `/Users/you/Projects/*`
 - **model**: any OpenRouter model with structured outputs
@@ -72,6 +101,8 @@ To find an app's bundle id: `osascript -e 'id of app "Safari"'`
 
 Each request sends OpenRouter your messages, what you wrote about yourself, recent requests, and the titles and times of your reminders and next two weeks of calendar events. It asks for providers that don't collect data. Nothing else leaves your Mac. The key and log are readable only by an administrator.
 
+Active screen time is never sent anywhere, including to the AI. It keeps app names, and site names if you turn that on, never pages or titles. It is stored for 90 days in `~/Library/Application Support/Holdup`, readable only by you.
+
 ## Code
 
 | File | Job |
@@ -81,7 +112,8 @@ Each request sends OpenRouter your messages, what you wrote about yourself, rece
 | `Judge.swift` | The AI prompt, and the limits applied to its answers |
 | `Enforce.swift` | Blocking apps, sites and folders, and admin rights |
 | `Server.swift` | The service the command talks to |
-| `Popup.swift` | The on-screen cards |
+| `App.swift`, `Popup.swift` | The menu bar app and its reminder card |
+| `Activity.swift` | What counts as active time |
 | `Setup.swift`, `CLI.swift`, `Facts.swift` | Setup, screens, Calendar and Reminders |
 
-The AI only recommends. The service, which runs as root, applies the limits. `./test/run.sh` tests it all with a mock AI and changes nothing real.
+The AI only recommends. The service, which runs as root, applies the limits. `./test/run.sh` tests it all with a mock AI and changes nothing real. `./assets/icon.sh` rebuilds the icon from its drawing.
