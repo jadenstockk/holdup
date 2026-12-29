@@ -1,4 +1,5 @@
 # Shared by the suites: a mock AI, a fake admin list and temporary folders. Changes nothing real.
+export TZ=Etc/GMT-2   # the times below assume this, wherever you are
 finish(){ [ -n "$DONE" ] || BAD=1; kill $D $AI $P 2>/dev/null; wait 2>/dev/null; [ -z "$BAD" ] || { echo "FAIL $(basename "$0")"; tail -30 $T/log; }; chmod -R u+rwx $H 2>/dev/null; rm -rf $H $T; [ -z "$BAD" ]; exit $?; }
 cd "${REPO:-$(dirname "$0")/..}"; ROOT=$PWD; T=$(mktemp -d /private/tmp/hu.XXXX); H=$(mktemp -d ~/holdup-test-XXXX); trap finish EXIT; mkdir -p $T/base "$T/bin" $H/shop $H/other; echo hi > $H/shop/f
 cp /etc/hosts $T/hosts; echo "root nobody $USER" > $T/admins; echo sk-or-test > $T/base/openrouter.key

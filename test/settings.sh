@@ -12,7 +12,7 @@ stop; start 2026-12-28T19:45:00Z; ok 'settings lock before bedtime' '[[ $(cmd se
 ok 'reminder before bedtime' 'grep -q "notice: Bedtime in 45 minutes" $T/log'
 stop; start 2026-12-28T20:31:00Z; ok 'bedtime: blocked, but email allowed' '! open_ && grep -q reddit.com $T/hosts && ! grep -q mail.google.com $T/hosts'
 ok 'bedtime: settings locked' '[[ $(cmd off bedtime) == *"locked during Bedtime"* ]]'
-q '{"cmd":"followup","answer":"yes"}' >/dev/null; ai grant "Quickly then." shop 60 urgent_fix; R=$(q "$SAY"); ok 'bedtime: own limit of 10 minutes' '[[ $R == *"\"minutes\":10"* ]]'; ok 'AI gets the bedtime rules' 'grep -q "asleep earlier" $T/last.json && ! grep -q "coursework come first" $T/last.json'
+q '{"cmd":"followup","answer":"yes"}' >/dev/null; ai grant "Quickly then." shop 60 urgent_fix; R=$(q "$SAY"); ok 'bedtime: own limit of 10 minutes' '[[ $R == *"\"minutes\":10"* ]]'; ok 'AI gets the bedtime rules' 'grep -q "asleep earlier" $T/last.json && ! grep -q "work or study comes first" $T/last.json'
 ai grant "ok" email 5 email; q '{"cmd":"done"}' >/dev/null; q '{"cmd":"followup","answer":"yes"}' >/dev/null; q '{"cmd":"emergency","resource":"fun","text":"x"}' >/dev/null
 stop; start 2026-12-28T22:30:00Z; ok 'after midnight: still blocked, pass not renewed' '! open_ && [[ $(q "{\"cmd\":\"emergency\",\"resource\":\"fun\",\"text\":\"x\"}") == *"pass is used"* ]]'
 stop; start 2026-12-29T04:01:00Z; ok '06:01: open again' 'open_ && ! grep -q Holdup $T/hosts'

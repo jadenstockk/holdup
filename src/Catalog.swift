@@ -20,7 +20,7 @@ let appSites: [String: [String]] = [
 ]
 func focusMode(_ id: String = "focus", _ name: String = "Focus") -> Mode {
     Mode(id: id, name: name, on: true, days: Array(weekOrder.prefix(5)), start: "08:00", end: "16:00", from: nil, block: ["*"], warn: [5],
-        rules: "Classes, coursework and exams come first. Allow anything that clearly serves them. Side projects, new features and tidying up can wait until afterwards.",
+        rules: "Their main work or study comes first. Allow anything that clearly serves it. Side projects, new features and tidying up can wait until afterwards.",
         limits: Limits(allowanceMinutes: 60, maxSessionMinutes: 25, cooldownMinutes: 10, emergencyMinutes: 10, maxMessages: 5), holiday: "off")
 }
 /// The hour or two before bed: no tech projects or feeds, but quieter things stay open.

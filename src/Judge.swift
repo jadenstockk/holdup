@@ -6,7 +6,7 @@ struct Facts: Codable { var events: [Item] = [], reminders: [Item] = []; var pro
 struct Decision: Codable { var decision: String, message: String, resources: [String], category: String; var minutes: Int; var wrapUp: String? }
 struct Turn { let role: String, text: String }
 struct Chat { var turns: [Turn] = []; var started = 0.0, reason = "", facts = Facts(), urgent = false; var sent: Int { turns.filter { $0.role == "user" }.count } }
-let categories = ["coursework", "email", "urgent_fix", "feature_work", "fun", "admin", "other"]
+let categories = ["work", "study", "email", "urgent_fix", "side_project", "fun", "admin", "other"]
 
 func tidy(_ s: String, _ max: Int) -> String {
     String(String.UnicodeScalarView(s.unicodeScalars.filter { !CharacterSet.controlCharacters.contains($0) }).prefix(max))
