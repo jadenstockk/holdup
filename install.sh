@@ -10,7 +10,8 @@ if [ "${1:-}" != --as-root ]; then
   [ "$(id -u)" != 0 ] || { echo "Run it without sudo: ./install.sh (it asks for your password when needed)"; exit 1; }
   xcode-select -p >/dev/null 2>&1 || { echo "First install Apple's command line tools: xcode-select --install"; exit 1; }
   echo "Building..."; ./build.sh
-  [ -f "$D/config.json" ] || ./holdup setup config.json
+  # Setup says whether Apple Intelligence is ready. When there are settings already, say it here.
+  if [ -f "$D/config.json" ]; then ./holdup --base "$D" _ready; else ./holdup setup config.json; fi
   echo; echo "  An administrator's password is needed to install."
   exec sudo ./install.sh --as-root
 fi
@@ -24,7 +25,8 @@ if [ -f "$D/config.json" ]; then cp "$D/config.json" "$D/new/config.json"; else 
 # Bring back the log an earlier uninstall saved.
 if [ ! -f "$D/requests.jsonl" ] && [ -f requests-backup.jsonl ]; then install -o root -g wheel -m 600 requests-backup.jsonl "$D/requests.jsonl"; fi
 
-[ -f "$D/openrouter.key" ] || { echo "  Create a key at https://openrouter.ai/keys, ideally with a small spending limit."; "$D/new/$B" --base "$D" key; }
+# Only people who chose OpenRouter need a key.
+[ -f "$D/openrouter.key" ] || ! "$D/new/$B" --base "$D/new" needs-key || { echo "  Create a key at https://openrouter.ai/keys, ideally with a small spending limit."; "$D/new/$B" --base "$D" key; }
 launchctl bootout system/local.holdup 2>/dev/null || true
 rm -rf "$D/Holdup.app" "$D/holdup"; mv "$D/new/Holdup.app" "$D/"; mv "$D/new/config.json" "$D/config.json"; rmdir "$D/new"
 mkdir -p /usr/local/bin; ln -sf "$D/$B" /usr/local/bin/holdup

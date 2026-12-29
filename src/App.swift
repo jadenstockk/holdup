@@ -7,6 +7,7 @@ struct Line: Identifiable { let id = UUID(); var mine: Bool, text: String }
 final class Model: ObservableObject {
     @Published var status: Status?
     @Published var problem: String?
+    @Published var judge: String?      // why the AI can't answer yet
     @Published var lines: [Line] = []
     @Published var thinking = false
     @Published var today = Day(date: "")
@@ -26,10 +27,14 @@ final class Model: ObservableObject {
         ask(Request(cmd: "status")) { [self] a in
             polling = false
             switch a {
-            case .success(let r): problem = nil; status = r.status; tracker.trackSites = r.status?.config.trackSites ?? false; notices()
+            case .success(let r): problem = nil; status = r.status; tracker.trackSites = r.status?.config.trackSites ?? false; notices(); checkJudge()
             case .failure(let e): problem = "\(e)"; status = nil
             }
         }
+    }
+    func checkJudge() {
+        guard let s = status, s.mode != nil || s.config.model == "apple" else { judge = nil; return }
+        queue.async { let p = judgeProblem(s.config.model, hasKey: s.hasKey); DispatchQueue.main.async { if self.judge != p { self.judge = p } } }
     }
     func notices() {
         guard let n = status?.notice else { seen = seen ?? 0; if presenter.showing?.canFinish == true { presenter.hide() }; return }
@@ -90,7 +95,9 @@ struct MenuView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             header
-            if let s = m.status { now(s); if s.mode != nil, s.pausedUntil == nil { talk(s) } } else { Box { text("The holdup service isn't answering.", 13, .semibold); text(m.problem ?? "Starting…", 12, .regular, Look.soft) } }
+            if let s = m.status { now(s)
+                if let p = m.judge { Box { text(p, 12, .regular, Look.soft).fixedSize(horizontal: false, vertical: true); if s.config.model == "apple" { Button("Open settings", action: openAppleSettings).buttonStyle(Pill()) } } }
+                if s.mode != nil, s.pausedUntil == nil { talk(s) } } else { Box { text("The holdup service isn't answering.", 13, .semibold); text(m.problem ?? "Starting…", 12, .regular, Look.soft) } }
             time
             if let s = m.status { footer(s) }
         }.padding(14).frame(width: 330).background(Look.back)
@@ -215,7 +222,7 @@ func menuBar() throws {
 /// `holdup _render menu|card FILE [dark]`: draws a view with made-up data, for the README and for checking changes.
 func render(_ what: String, _ file: String, dark: Bool) throws {
     _ = NSApplication.shared
-    var c = Config(user: "sam", timezone: TimeZone.current.identifier, model: "", about: "", suspendAdmin: true, editLockMinutes: 60, calendars: [], reminderLists: [], modes: [], resources: [], firstName: "Sam")
+    var c = Config(user: "sam", timezone: TimeZone.current.identifier, model: "apple", about: "", suspendAdmin: true, editLockMinutes: 60, calendars: [], reminderLists: [], modes: [], resources: [], firstName: "Sam")
     let t = epoch(), mode = gentle(winddownMode()); c.modes = [mode]
     let m = Model(); m.lines = [Line(mine: true, text: "My essay is due at midnight and my notes are in Drive"), Line(mine: false, text: "Go for it. I've opened what you need. Finish the conclusion first.")]
     m.status = Status(config: c, mode: mode, modeEnd: t + 5400, next: nil, pausedUntil: nil, cooldownUntil: nil, used: 10, urgentLeft: 15, emergencyUsed: false, locked: true, hasKey: true, talking: false, holiday: true,

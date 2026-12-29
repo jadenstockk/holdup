@@ -3,12 +3,15 @@ import Foundation
 import Darwin
 
 var here = stat(); if stat(".", &here) != 0 || access(".", R_OK) != 0 { chdir("/") }   // still works from inside a locked folder
-_ = (base, activityDir, socketPath, hostsPath, adminFile, appsIn, aiURL, clockOffset)   // take the options out of `args` first
+_ = (base, activityDir, socketPath, hostsPath, adminFile, appsIn, thinker, aiURL, clockOffset)   // take the options out of `args` first
 do {
     switch args.first {
     case "run":
         try serve(); log("started")
         while true { lock.lock(); attempt("tick") { try tick() }; lock.unlock(); sleep(3) }
+    case "_think": think()
+    case "_ready": if try loadConfig().model == "apple" { prepareApple() }   // asked by the installer
+    case "needs-key": exit(try loadConfig().model == "apple" ? 1 : 0)   // asked by the installer
     case "check": _ = try loadConfig(); print("settings OK")
     case "key":   // typed by the user, never shown
         guard let p = getpass("OpenRouter API key (hidden): ") else { throw Fail("no key") }

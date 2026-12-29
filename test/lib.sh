@@ -4,7 +4,7 @@ finish(){ [ -n "$DONE" ] || BAD=1; kill $D $AI $P 2>/dev/null; wait 2>/dev/null;
 cd "${REPO:-$(dirname "$0")/..}"; ROOT=$PWD; T=$(mktemp -d /private/tmp/hu.XXXX); H=$(mktemp -d ~/holdup-test-XXXX); trap finish EXIT; mkdir -p $T/base "$T/bin" $H/shop $H/other; echo hi > $H/shop/f
 cp /etc/hosts $T/hosts; echo "root nobody $USER" > $T/admins; echo sk-or-test > $T/base/openrouter.key
 # Settings come from the real setup questions, answered by script.
-printf '%s\n' Sam "I test things" yes "08:00-16:00 mon" now off "22:30-06:00 daily" now 1,4 "$H/shop, $H/*" no | NO_COLOR=1 ./holdup setup $T/base/config.json > $T/setup || { cat $T/setup; exit 1; }
+printf '%s\n' Sam "I test things" yes test/mock "08:00-16:00 mon" now off "22:30-06:00 daily" now 1,4 "$H/shop, $H/*" no | NO_COLOR=1 ./holdup setup $T/base/config.json > $T/setup || { cat $T/setup; exit 1; }
 python3 - $T $H <<'P'
 import json,sys
 T,H=sys.argv[1:]; p=T+"/base/config.json"; c=json.load(open(p)); r=c["resources"]
@@ -25,7 +25,7 @@ class H(http.server.BaseHTTPRequestHandler):
 v=http.server.HTTPServer(("127.0.0.1",0),H); open(T+"/port","w").write(str(v.server_port)); v.serve_forever()
 P
 python3 $T/ai.py $T & AI=$!; while [ ! -s $T/port ]; do sleep 0.1; done
-start(){ ./holdup --base $T/base --socket $T/s --hosts $T/hosts --admin-file $T/admins --apps-in $T/bin --ai-url http://127.0.0.1:$(cat $T/port)/ --now "$1" run >> $T/log 2>&1 & D=$!; for i in $(seq 40); do [ -S $T/s ] && break; sleep 0.1; done; sleep 0.5; }
+start(){ ./holdup --base $T/base --socket $T/s --hosts $T/hosts --admin-file $T/admins --apps-in $T/bin --thinker $T/think --ai-url http://127.0.0.1:$(cat $T/port)/ --now "$1" run >> $T/log 2>&1 & D=$!; for i in $(seq 40); do [ -S $T/s ] && break; sleep 0.1; done; sleep 0.5; }
 stop(){ kill $D; wait $D 2>/dev/null; rm -f $T/s; }
 q(){ python3 - $T/s "$1" <<'P'
 import socket,sys

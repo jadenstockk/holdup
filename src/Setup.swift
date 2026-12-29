@@ -28,7 +28,7 @@ func parseDate(_ s: String) throws -> String? {
 func when(_ m: Mode) -> String { m.on ? "\(m.start)-\(m.end) \(m.days.count == 7 ? "daily" : describeDays(m.days).replacingOccurrences(of: " ", with: ""))" : "off" }
 
 func setup(_ old: Config?) throws -> Config {
-    var c = old ?? Config(user: NSUserName(), timezone: TimeZone.current.identifier, model: "anthropic/claude-sonnet-5.6", about: "", suspendAdmin: true, editLockMinutes: 60,
+    var c = old ?? Config(user: NSUserName(), timezone: TimeZone.current.identifier, model: appleState() == .unsupported ? cloudModel : "apple", about: "", suspendAdmin: true, editLockMinutes: 60,
         calendars: [], reminderLists: [], modes: [focusMode(), winddownMode(), bedtimeMode()], resources: [])
     if c.firstName == nil { c.firstName = NSFullUserName().split(separator: " ").first.map(String.init) }
     logo("a few questions. Enter keeps what's in [brackets].")
@@ -40,6 +40,13 @@ func setup(_ old: Config?) throws -> Config {
         }
         c.modes = c.modes.map { $0.id == "focus" ? focusMode(student: student) : $0 }
     }
+    c.model = try askUntil("Who should judge your requests?", "apple is Apple Intelligence: free, private, no account. Or an OpenRouter model, like \(cloudModel).", c.model) { a -> String in
+        let a = a.lowercased() == "apple" ? "apple" : a
+        guard a == "apple" || a.contains("/") else { throw Fail("apple, or a model like \(cloudModel)") }
+        if a == "apple", appleState() == .unsupported { throw Fail(judgeProblem(a, hasKey: false)!) }
+        return a
+    }
+    if c.model == "apple" { prepareApple() }
     for i in c.modes.indices {
         let m = c.modes[i]
         let w = try askUntil("When is \(m.name)?", "Times and days, like 08:00-16:00 mon-fri, 22:30-06:00 daily, or off.", when(m), parseWhen)
@@ -61,7 +68,7 @@ func setup(_ old: Config?) throws -> Config {
         let folders = try askUntil("Any folders to lock?", "Like ~/Projects/* for each project inside it. Separate with commas, or none.", "none") { a -> [String] in
             if a.lowercased() == "none" { return [] }
             let f = a.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "~/", with: "/Users/\(user)/") }
-            var t = Config(user: user, timezone: "UTC", model: "", about: "", suspendAdmin: false, editLockMinutes: 0, calendars: [], reminderLists: [], modes: [], resources: [])
+            var t = Config(user: user, timezone: "UTC", model: "apple", about: "", suspendAdmin: false, editLockMinutes: 0, calendars: [], reminderLists: [], modes: [], resources: [])
             t.resources = [Resource(id: "projects", name: "", folders: f)]; try validate(t); return f
         }
         if !folders.isEmpty { c.resources.append(Resource(id: "projects", name: "My projects", folders: folders)) }
@@ -70,6 +77,20 @@ func setup(_ old: Config?) throws -> Config {
     c.holiday = until.map { Holiday(until: $0, laterMinutes: c.holiday?.laterMinutes) }
     c.modes = c.modes.map { fit($0, c.resources) }
     try validate(c); print(""); showModes(c); return c
+}
+/// Shows whether Apple Intelligence is ready, and waits for the download if they'd like to.
+func prepareApple() {
+    guard let problem = judgeProblem("apple", hasKey: false) else { print("  " + green("● ") + "Apple Intelligence is ready."); return }
+    print(""); for l in wrap(problem, width - 6) { print("  " + gold("┃ ") + l) }
+    guard isatty(0) == 1 else { return }
+    let a = prompt("\n  " + blue("w") + dim(" to open the settings and wait here, or Enter to carry on. It finishes by itself either way.") + "\n  " + blue("› ")) ?? ""
+    guard a.lowercased().hasPrefix("w") else { return }
+    openAppleSettings(); print("  " + dim("Press Enter to stop waiting."))
+    let ready = spinning("Waiting for Apple Intelligence") { () -> Bool in
+        while appleState() != .ready { var p = pollfd(fd: 0, events: Int16(POLLIN), revents: 0); if poll(&p, 1, 2000) > 0 { _ = Swift.readLine(); return false } }
+        return true
+    }
+    print("  " + (ready ? green("● ") + "Apple Intelligence is ready." : dim("OK. Until it's ready, blocking works and so does the emergency pass.")))
 }
 func showModes(_ c: Config) {
     let lines = c.modes.flatMap { m -> [String] in

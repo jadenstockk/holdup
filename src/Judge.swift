@@ -76,6 +76,7 @@ func systemPrompt(_ c: Config, _ s: State, _ chat: Chat, _ w: Window) -> String 
     """
 }
 func askAI(_ c: Config, _ s: State, _ chat: Chat, _ w: Window) throws -> Decision {
+    if c.model == "apple" { return try askApple(c, s, chat, w) }
     guard let key = try? String(contentsOfFile: base + "/openrouter.key", encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty else {
         throw Fail("No OpenRouter key yet. An admin can add it with: sudo holdup key")
     }

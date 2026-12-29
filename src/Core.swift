@@ -126,6 +126,7 @@ func loadConfig() throws -> Config { let c = try readConfig(base + "/config.json
 func validate(_ c: Config) throws {
     guard TimeZone(identifier: c.timezone) != nil else { throw Fail("unknown timezone '\(c.timezone)'") }
     guard getpwnam(c.user) != nil else { throw Fail("no such user '\(c.user)'") }
+    guard c.model == "apple" || c.model.range(of: "^[^ /]+/[^ ]+$", options: .regularExpression) != nil else { throw Fail("the model must be apple, or an OpenRouter one like \(cloudModel)") }
     guard c.about.count <= maxAbout else { throw Fail("The text about you is too long: \(c.about.count) of \(maxAbout) characters") }
     guard (0...720).contains(c.editLockMinutes) else { throw Fail("editLockMinutes must be 0 to 720") }
     for (what, ids) in [("mode", c.modes.map(\.id)), ("resource", c.resources.map(\.id))] {

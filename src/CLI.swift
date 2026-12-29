@@ -138,7 +138,7 @@ func negotiate(_ first: String?, urgent: Bool = false) throws {
         if let c = st.cooldownUntil { say("Take a breather. You can ask again at \(format(c, "HH:mm", tz)).", gold); print(hurry); return }
         guard st.used < mode.limits.allowanceMinutes else { say("Your allowance is used up. Everything opens at \(format(end, "HH:mm", tz)).", gold); print(hurry); return }
     }
-    guard st.hasKey else { throw Fail("No OpenRouter key yet. An admin can add it with: sudo holdup key") }
+    if let p = judgeProblem(st.config.model, hasKey: st.hasKey) { say(p, gold); print("  " + dim("Can't wait? ") + blue("holdup emergency") + "\n"); return }
     print("\n  " + (st.talking ? "Let's carry on. What's your answer?" : bold(urgent ? "What is broken, and who does it affect?" : "What do you need, and why now?")) + dim("  Enter to leave"))
     var next = first
     while true {
@@ -199,7 +199,7 @@ func showHelp() {
         ("Every day", [("holdup", "see where you are and ask for something"), ("holdup \"why\"", "ask straight away"), ("holdup urgent \"why\"", "something live is broken, even after a no"), ("holdup done", "finish early, get your minutes back"), ("holdup time", "active screen time today, or: time week"), ("holdup log", "past requests and patterns"), ("holdup emergency", "one short pass, no questions"), ("holdup friend 30", "your friend approves a break")]),
         ("Your schedule", [("holdup modes", "see your modes"), ("holdup set bedtime 22:30-06:00 daily", "change a mode, or make a new one"), ("holdup from focus 2027-02-08", "start it on a date"), ("holdup off bedtime", "switch one off, or on"), ("holdup block bedtime social", "block or allow something in a mode"), ("holdup allowance bedtime 10", "minutes the AI can give"), ("holdup rules bedtime \"...\"", "tell the AI how to judge"), ("holdup remove dinner", "delete a mode"), ("holdup holiday 2027-02-07", "gentler rules until then, or: holiday off")]),
         ("Screen time", [("holdup breaks 45", "a nudge after 45 minutes without a break, or off"), ("holdup goal 180", "a nudge after 180 minutes in a day, or off"), ("holdup sites on", "count time per website too")]),
-        ("Settings", [("holdup setup", "answer the questions again"), ("holdup about me.txt", "what the AI knows about you, from a file"), ("holdup popup", "see what a reminder looks like"), ("holdup config > my.json", "save everything to a file"), ("holdup apply my.json", "use an edited file"), ("sudo holdup key", "change the OpenRouter key")]),
+        ("Settings", [("holdup setup", "answer the questions again"), ("holdup about me.txt", "what the AI knows about you, from a file"), ("holdup popup", "see what a reminder looks like"), ("holdup config > my.json", "save everything to a file"), ("holdup apply my.json", "use an edited file"), ("holdup ai", "who judges your requests, and is it ready? Or: ai apple"), ("sudo holdup key", "add a key, if you use OpenRouter")]),
     ] { print("\n  " + bold(title)); for (x, y) in rows { print("  " + blue(pad(x, 39)) + dim(y)) } }
     print("")
 }
@@ -211,6 +211,15 @@ func cli() throws {
         let f = (try? JSONDecoder().decode([[String]].self, from: Data((args.count > 1 ? args[1] : "").utf8))) ?? [[], []]
         printFacts(f[0], f[1])
     case "popup": _ = try call(Request(cmd: "demo")); say("Look at the top right of your screen.")
+    case "ai":
+        if args.count == 2 {
+            let m = args[1].lowercased() == "apple" ? "apple" : args[1]
+            if m == "apple", appleState() == .unsupported { throw Fail(judgeProblem(m, hasKey: false)!) }
+            try edit { $0.model = m }
+        }
+        let st = try call(Request(cmd: "status")).status!, problem = judgeProblem(st.config.model, hasKey: st.hasKey)
+        say(st.config.model == "apple" ? "Apple Intelligence judges your requests, on this Mac." : "\(st.config.model) judges your requests, through OpenRouter.")
+        print("  " + (problem == nil ? green("● ") + "Ready." : gold("● ") + problem!) + "\n")
     case "time": showTime(args.count > 1 && args[1] == "week")
     case "urgent": try negotiate(args.count > 1 ? args.dropFirst().joined(separator: " ") : nil, urgent: true)
     case "holiday":
