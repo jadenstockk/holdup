@@ -9,7 +9,11 @@ struct Resource: Codable, Equatable {
     var id: String, name: String
     var apps: [String]?, commands: [String]?, websites: [String]?, folders: [String]?
 }
-struct Limits: Codable, Equatable { var allowanceMinutes, maxSessionMinutes, cooldownMinutes, emergencyMinutes, maxMessages: Int }
+struct Limits: Codable, Equatable {
+    var allowanceMinutes, maxSessionMinutes, cooldownMinutes, emergencyMinutes, maxMessages: Int
+    var urgentMinutes: Int?                          // kept aside for real urgent fixes, on top of the allowance
+    var urgent: Int { urgentMinutes ?? 15 }
+}
 /// A named stretch of time with its own blocks and rules: uni, bedtime, family dinner...
 struct Mode: Codable, Equatable {
     var id: String, name: String, on: Bool
@@ -20,7 +24,14 @@ struct Mode: Codable, Equatable {
     var rules: String                                // guidance for the AI, in plain words
     var limits: Limits
     var nudges: [String]?                            // popup lines for this mode, instead of the general ones
+    var holiday: String?                             // during a holiday: "gentle" (the default), "off" or "same"
     func blocks(_ r: Resource) -> Bool { block.contains("*") || block.contains(r.id) }
+}
+/// Looser rules until a date. It always has an end, so it can't quietly become the normal setting.
+struct Holiday: Codable, Equatable {
+    var until: String                                // the last day, yyyy-MM-dd
+    var laterMinutes: Int?                           // how much later evenings start
+    var later: Int { laterMinutes ?? 60 }
 }
 struct Config: Codable, Equatable {
     var user: String, timezone: String, model: String, about: String
@@ -28,21 +39,43 @@ struct Config: Codable, Equatable {
     var calendars: [String], reminderLists: [String]
     var modes: [Mode], resources: [Resource]
     var firstName: String?, nudges: [String]?        // used in popups
+    var holiday: Holiday?
+    var breakMinutes: Int?, goalMinutes: Int?        // screen time reminders. Only holidays have them unless set; 0 is off
+    var trackSites: Bool?                            // also count time per website
     var tz: TimeZone { TimeZone(identifier: timezone)! }
     func name(_ id: String) -> String { resources.first { $0.id == id }?.name ?? id }
+    func names(_ ids: [String]) -> String { ids.map(name).joined(separator: " + ") }
+    func onHoliday(_ day: Date) -> Bool { holiday.map { format(day, "yyyy-MM-dd", tz) <= $0.until } ?? false }
 }
 
 struct LockedFolder: Codable, Equatable { var path: String, resource: String; var ino: UInt64; var uid: UInt32, gid: UInt32; var mode: UInt16 }
-struct Grant: Codable, Equatable { var resource: String, reason: String; var from: Double, until: Double; var emergency = false, warned = false; var wrapUp: String? }
-struct FollowUp: Codable, Equatable { var resource: String, reason: String }
+/// One session. It opens everything a job needs, and `kind` says which minutes it used.
+struct Grant: Codable, Equatable { var resources: [String], reason: String; var from: Double, until: Double; var kind = "normal", warned = false; var wrapUp: String? }
+struct FollowUp: Codable, Equatable { var resources: [String], reason: String }
+/// The one message on screen. A new one replaces it, so they can never pile up.
+struct Notice: Codable, Equatable { var id: Int, rank: Int, time: Double, title: String, text: String; var until: Double?; var canFinish = false }
 struct State: Codable, Equatable {
     var pausedUntil: Double = 0
     var folders: [LockedFolder] = []
     var adminSuspended = false
     var grants: [Grant] = []
-    var period = "", usedMinutes = 0, emergencyUsed = false
-    var cooldownUntil: Double = 0
+    var period = "", usedMinutes = 0, emergencyUsed = false, urgentUsed = 0
+    var cooldownUntil: Double = 0, urgentWaitUntil: Double = 0
     var followUp: FollowUp?
+    var notice: Notice?
+    var announced: [String] = []                     // so a restart doesn't say things twice
+    init() {}
+    /// Reads each part separately, so an older or partly damaged file never loses track of locked folders.
+    init(from d: Decoder) throws {
+        let b = try d.container(keyedBy: CodingKeys.self)
+        func get<T: Decodable>(_ k: CodingKeys, _ other: T) -> T { (try? b.decodeIfPresent(T.self, forKey: k)) ?? other }
+        folders = try b.decodeIfPresent([LockedFolder].self, forKey: .folders) ?? []
+        adminSuspended = try b.decodeIfPresent(Bool.self, forKey: .adminSuspended) ?? false
+        pausedUntil = get(.pausedUntil, 0); grants = get(.grants, []); period = get(.period, "")
+        usedMinutes = get(.usedMinutes, 0); emergencyUsed = get(.emergencyUsed, false); urgentUsed = get(.urgentUsed, 0)
+        cooldownUntil = get(.cooldownUntil, 0); urgentWaitUntil = get(.urgentWaitUntil, 0)
+        followUp = get(.followUp, nil); notice = get(.notice, nil); announced = get(.announced, [])
+    }
 }
 struct Entry: Codable { var time: Double; var kind: String; var mode: String?; var resource = "", reason = "", category = "", note = ""; var minutes = 0 }
 
@@ -61,6 +94,7 @@ let socketPath = option("--socket") ?? "/private/var/run/holdup.sock"
 let hostsOverride = option("--hosts")
 let hostsPath = hostsOverride ?? "/private/etc/hosts"
 let adminFile = option("--admin-file")   // tests use a text file instead of the real admin group
+let appsIn = option("--apps-in")          // tests may only close programs inside this folder
 let aiURL = URL(string: option("--ai-url") ?? "https://openrouter.ai/api/v1/chat/completions")!
 let clockOffset = option("--now").flatMap { ISO8601DateFormatter().date(from: $0) }.map { $0.timeIntervalSinceNow } ?? 0
 func now() -> Date { Date().addingTimeInterval(clockOffset) }
@@ -103,9 +137,16 @@ func validate(_ c: Config) throws {
         guard !m.days.isEmpty, try minutes(m.start) != minutes(m.end) else { throw Fail("\(m.id): needs at least one day, and different start and end times") }
         if let f = m.from, f.range(of: "^\\d{4}-\\d{2}-\\d{2}$", options: .regularExpression) == nil { throw Fail("bad date '\(f)', use YYYY-MM-DD") }
         for b in m.block where b != "*" && !c.resources.contains(where: { $0.id == b }) { throw Fail("\(m.id) blocks '\(b)', which isn't in resources") }
+        guard [nil, "gentle", "off", "same"].contains(m.holiday) else { throw Fail("\(m.id): holiday must be gentle, off or same") }
         let l = m.limits
-        guard l.allowanceMinutes >= 0, l.maxSessionMinutes > 0, l.cooldownMinutes >= 0, (0...120).contains(l.emergencyMinutes), (1...20).contains(l.maxMessages) else { throw Fail("\(m.id): bad limits") }
+        guard l.allowanceMinutes >= 0, l.maxSessionMinutes > 0, l.cooldownMinutes >= 0, (0...120).contains(l.emergencyMinutes), (0...60).contains(l.urgent), (1...20).contains(l.maxMessages) else { throw Fail("\(m.id): bad limits") }
     }
+    if let h = c.holiday {
+        guard h.until.range(of: "^\\d{4}-\\d{2}-\\d{2}$", options: .regularExpression) != nil else { throw Fail("bad date '\(h.until)', use YYYY-MM-DD") }
+        guard (0...180).contains(h.later) else { throw Fail("laterMinutes must be 0 to 180") }
+    }
+    guard [nil, 0].contains(c.breakMinutes) || (10...240).contains(c.breakMinutes!) else { throw Fail("breaks must be every 10 to 240 minutes, or off") }
+    guard [nil, 0].contains(c.goalMinutes) || (15...960).contains(c.goalMinutes!) else { throw Fail("the daily goal must be 15 to 960 minutes, or off") }
     for r in c.resources {
         for a in r.apps ?? [] where neverApps.contains(a) { throw Fail("refusing to block \(a)") }
         for x in r.commands ?? [] where neverCommands.contains(x) || x.contains("/") || x.isEmpty { throw Fail("refusing to block command '\(x)'") }
@@ -120,12 +161,20 @@ func validate(_ c: Config) throws {
 }
 
 // MARK: files
+let statePath = base + "/state.json"
 func loadState() -> State {
-    (try? JSONDecoder().decode(State.self, from: Data(contentsOf: URL(fileURLWithPath: base + "/state.json")))) ?? State()
+    for p in [statePath, statePath + ".old"] {
+        if let d = FileManager.default.contents(atPath: p), let s = try? JSONDecoder().decode(State.self, from: d) { return s }
+    }
+    return State()
 }
 func saveState(_ s: State) throws {
-    try JSONEncoder().encode(s).write(to: URL(fileURLWithPath: base + "/state.json"), options: .atomic)
-    chmod(base + "/state.json", 0o600)
+    // The last good copy is kept, because it is the only record of what to unlock.
+    if let d = FileManager.default.contents(atPath: statePath), (try? JSONDecoder().decode(State.self, from: d)) != nil {
+        try? d.write(to: URL(fileURLWithPath: statePath + ".old"), options: .atomic); chmod(statePath + ".old", 0o600)
+    }
+    try JSONEncoder().encode(s).write(to: URL(fileURLWithPath: statePath), options: .atomic)
+    chmod(statePath, 0o600)
 }
 func record(_ e: Entry) {
     guard var d = try? JSONEncoder().encode(e) else { return }

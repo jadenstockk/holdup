@@ -11,13 +11,26 @@ func windows(_ c: Config, _ date: Date) -> [Window] {
         guard let s = try? minutes(m.start), let e = try? minutes(m.end) else { return [] }
         return (-1...7).compactMap { offset -> Window? in
             let day = cal.date(byAdding: .day, value: offset, to: today)!
+            let holiday = c.onHoliday(day), later = holiday && m.holiday != "same" ? c.holiday!.later : 0
+            if holiday && m.holiday == "off" { return nil }
             guard m.days.contains(dayNames[cal.component(.weekday, from: day) - 1]) else { return nil }
             if let f = m.from, format(day, "yyyy-MM-dd", c.tz) < f { return nil }
             let endDay = e > s ? day : cal.date(byAdding: .day, value: 1, to: day)!
             guard let a = cal.date(bySettingHour: s / 60, minute: s % 60, second: 0, of: day), let b = cal.date(bySettingHour: e / 60, minute: e % 60, second: 0, of: endDay) else { return nil }
-            return Window(mode: m, start: a, end: b)
+            guard holiday, m.holiday != "same" else { return Window(mode: m, start: a, end: b) }
+            // Evenings start later. A mode that runs into the morning still ends when it did.
+            let evening = s >= 17 * 60, start = evening ? a.addingTimeInterval(Double(later) * 60) : a
+            let end = evening && endDay == day ? b.addingTimeInterval(Double(later) * 60) : b
+            return start < end ? Window(mode: gentle(m), start: start, end: end) : nil
         }
     }.sorted { $0.start < $1.start }
+}
+/// The holiday version of a mode: the same idea, with more room.
+func gentle(_ m: Mode) -> Mode {
+    var m = m, l = m.limits
+    l.allowanceMinutes *= 3; l.maxSessionMinutes = max(l.maxSessionMinutes, min(60, l.maxSessionMinutes * 2)); l.cooldownMinutes /= 3
+    l.emergencyMinutes = max(l.emergencyMinutes, min(30, l.emergencyMinutes * 2)); l.maxMessages = min(20, l.maxMessages + 2)
+    m.limits = l; return m
 }
 /// If two modes overlap, the one listed first in the settings wins.
 func activeWindow(_ c: Config, _ date: Date) -> Window? {
@@ -28,9 +41,16 @@ func activeWindow(_ c: Config, _ date: Date) -> Window? {
 func nextWindow(_ c: Config, _ date: Date) -> Window? { windows(c, date).first { $0.start > date } }
 /// You can change your settings freely, but not during a mode or just before one. Returns why not.
 func editLock(_ c: Config, _ date: Date) -> String? {
-    if let w = activeWindow(c, date) { return "Settings are locked during \(w.mode.name). Try after \(format(w.end, "HH:mm", c.tz))." }
-    if let w = nextWindow(c, date), w.start.timeIntervalSince(date) < Double(c.editLockMinutes) * 60 {
-        return "\(w.mode.name) starts at \(format(w.start, "HH:mm", c.tz)), and settings lock \(c.editLockMinutes) minutes before. Try after \(format(w.end, "HH:mm", c.tz))."
+    let gap = Double(c.editLockMinutes) * 60
+    // Modes can follow each other closely, so find when settings really open again.
+    func free(_ w: Window) -> String {
+        var end = w.end
+        for n in windows(c, date) where n.start > w.start && n.start.timeIntervalSince(end) < gap { end = max(end, n.end) }
+        return format(end, "HH:mm", c.tz)
+    }
+    if let w = activeWindow(c, date) { return "Settings are locked during \(w.mode.name). Try after \(free(w))." }
+    if let w = nextWindow(c, date), w.start.timeIntervalSince(date) < gap {
+        return "\(w.mode.name) starts at \(format(w.start, "HH:mm", c.tz)), and settings lock \(c.editLockMinutes) minutes before. Try after \(free(w))."
     }
     return nil
 }

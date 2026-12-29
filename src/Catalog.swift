@@ -12,10 +12,16 @@ let catalog: [Resource] = [
     Resource(id: "design", name: "Design", apps: ["com.figma.Desktop"], websites: ["figma.com", "canva.com"]),
     Resource(id: "news", name: "News", websites: ["news.ycombinator.com", "news.google.com", "bbc.com", "cnn.com"]),
 ]
+/// Apps and commands that need a website to work. Allowing one also opens the site.
+let appSites: [String: [String]] = [
+    "com.anthropic.claudefordesktop": ["claude.ai"], "claude": ["claude.ai"],
+    "com.openai.codex": ["chatgpt.com"], "com.openai.chat": ["chatgpt.com"], "codex": ["chatgpt.com"], "gemini": ["gemini.google.com"],
+    "com.figma.Desktop": ["figma.com"], "com.hnc.Discord": ["discord.com"], "net.whatsapp.WhatsApp": ["web.whatsapp.com"],
+]
 func focusMode(_ id: String = "focus", _ name: String = "Focus") -> Mode {
     Mode(id: id, name: name, on: true, days: Array(weekOrder.prefix(5)), start: "08:00", end: "16:00", from: nil, block: ["*"], warn: [5],
         rules: "Classes, coursework and exams come first. Allow anything that clearly serves them. Side projects, new features and tidying up can wait until afterwards.",
-        limits: Limits(allowanceMinutes: 60, maxSessionMinutes: 25, cooldownMinutes: 10, emergencyMinutes: 10, maxMessages: 5))
+        limits: Limits(allowanceMinutes: 60, maxSessionMinutes: 25, cooldownMinutes: 10, emergencyMinutes: 10, maxMessages: 5), holiday: "off")
 }
 /// The hour or two before bed: no tech projects or feeds, but quieter things stay open.
 func winddownMode() -> Mode {
@@ -33,10 +39,12 @@ func bedtimeMode() -> Mode {
 func customMode(_ id: String) -> Mode {
     var m = focusMode(id, id.replacingOccurrences(of: "-", with: " ").capitalized)
     m.rules = "They want this time to themselves. Allow only what clearly can't wait until it ends."
-    m.limits.allowanceMinutes = 30; return m
+    m.limits.allowanceMinutes = 30; m.holiday = nil; return m
 }
 /// Shown in popups when nothing more personal is set.
 let generalNudges = ["Read a few pages?", "Go for a short walk?", "See who's around for a chat?", "Stretch and get some water.", "Write a few lines about your day?"]
+/// Shown on holidays, when the point is to get outside.
+let holidayNudges = ["You're on holiday. Go outside for a bit?", "Swim, walk or just sit in the sun?", "Who could you see today?", "That book isn't going to read itself.", "Make something with your hands?"]
 /// Drops anything a mode blocks that this setup doesn't have.
 func fit(_ m: Mode, _ rs: [Resource]) -> Mode {
     var m = m; guard !m.block.contains("*") else { return m }
