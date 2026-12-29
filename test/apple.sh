@@ -7,7 +7,7 @@ says(){ printf '{"decision":{"decision":"%s","message":"%s","resources":[%s],"mi
 start 2026-12-28T08:00:00Z
 says ask "Who is affected?" "" 0 other; R=$(q "$SAY"); ok 'it can ask, without a key' '[[ $R == *"Who is affected"* ]] && ! open_'
 ok 'it sees the rules, calendar and conversation' 'grep -q "Classes, coursework" $T/asked.json && grep -q "PHYS exam" $T/asked.json && grep -q "Them: checkout is down" $T/asked.json'
-ok 'and the prompt is short enough for it' '[ $(python3 -c "import json;print(len(json.load(open(\"$T/asked.json\"))[\"instructions\"]))") -lt 6000 ]'
+ok 'and the prompt is short enough for it' '[ $(python3 -c "import json;print(len(json.load(open(\"$T/asked.json\"))[\"sorting\"]))") -lt 6000 ]'
 says grant "Go." '"shop"' 999 urgent_fix; R=$(q "$SAY"); ok 'the service still sets the limits' '[[ $R == *"\"minutes\":25"* ]] && open_'
 q '{"cmd":"done"}' >/dev/null; echo '{"error":"still getting ready"}' > $T/think.json; R=$(q "$SAY"); ok 'not ready: says so and stays locked' '[[ $R == *"still getting ready"* ]] && ! open_'
 echo nonsense > $T/think.json; R=$(q "$SAY"); ok 'nonsense: stays locked' '[[ $R == *"answer. Try again"* ]] && ! open_'

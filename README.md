@@ -40,7 +40,7 @@ Remove it with `sudo ./uninstall.sh`, which restores everything. Your settings a
 
 ### Prefer a stronger AI, or have an older Mac?
 
-Apple's on-device model is small, so it can be easier to talk round. You can use any [OpenRouter](https://openrouter.ai/keys) model instead, on macOS 14 or later. That costs a little per request, so give the key a small spending limit.
+Apple's on-device model is small, so it only works out what kind of request you're making, like a deadline or a whim. holdup turns that into a yes or no. It gets most requests right, but a bigger model understands more and explains itself better. You can use any [OpenRouter](https://openrouter.ai/keys) model instead, on macOS 14 or later. That costs a little per request, so give the key a small spending limit.
 
 ```bash
 holdup ai anthropic/claude-sonnet-5.6
@@ -133,7 +133,7 @@ Active screen time is never sent anywhere, including to the AI. It keeps app nam
 | `Catalog.swift` | What setup offers to block, and ready-made modes. Start here to add your own |
 | `Schedule.swift` | When modes run, and when settings are locked |
 | `Judge.swift` | The OpenRouter prompt, and the limits applied to every answer |
-| `Apple.swift` | Apple Intelligence: whether it's ready, its shorter prompt, and asking it |
+| `Apple.swift` | Apple Intelligence: whether it's ready, its prompt, and what each kind of request gets |
 | `Enforce.swift` | Blocking apps, sites and folders, and admin rights |
 | `Server.swift` | The service the command talks to |
 | `App.swift`, `Popup.swift` | The menu bar app and its reminder card |

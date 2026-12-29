@@ -35,7 +35,7 @@ func winddownMode() -> Mode {
 }
 func bedtimeMode() -> Mode {
     Mode(id: "bedtime", name: "Bedtime", on: true, days: weekOrder, start: "22:30", end: "06:00", from: nil, block: ["*"], warn: [60, 15],
-        rules: "The goal is to be asleep earlier. The answer is nearly always no: say goodnight kindly, and mention the first thing in tomorrow's calendar if there is one. Offer to note the idea for the morning. Allow only something that truly can't wait until morning, for as short as possible. Finishing one more thing, being in the zone or not being tired are not reasons. Never suggest exercise or starting anything new.",
+        rules: "The goal is to be asleep earlier. The answer is nearly always no: say goodnight, and mention the first thing in tomorrow's calendar if there is one. Offer to note the idea for the morning. Allow only something that truly can't wait until morning, for as short as possible. Finishing one more thing, being in the zone or not being tired are not reasons. Never suggest exercise or starting anything new.",
         limits: Limits(allowanceMinutes: 15, maxSessionMinutes: 10, cooldownMinutes: 20, emergencyMinutes: 10, maxMessages: 3),
         nudges: ["Lights out soon. Tomorrow will thank you.", "Nothing here gets better after midnight.", "Phone down, brain off. Goodnight."])
 }
