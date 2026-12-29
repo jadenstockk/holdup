@@ -4,7 +4,7 @@ import Darwin
 
 func ask(_ q: String, _ hint: String, _ current: String, paste: Bool = false) throws -> String {
     print("\n  " + bold(q) + "\n  " + dim(hint))
-    guard var a = prompt("  " + (current.isEmpty ? "" : dim("[\(cut(current, width - 12))] ")) + aqua("› ")) else { throw Fail("Setup cancelled. Nothing was saved.") }
+    guard var a = prompt("  " + (current.isEmpty ? "" : dim("[\(cut(current, width - 12))] ")) + coral("› ")) else { throw Fail("Setup cancelled. Nothing was saved.") }
     // Pasted lines arrive together, so take the rest before asking the next question.
     var p = pollfd(fd: 0, events: Int16(POLLIN), revents: 0)
     while paste, isatty(0) == 1, poll(&p, 1, 200) > 0, let more = Swift.readLine() { a += "\n" + more }
@@ -31,7 +31,7 @@ func setup(_ old: Config?) throws -> Config {
     var c = old ?? Config(user: NSUserName(), timezone: TimeZone.current.identifier, model: "anthropic/claude-sonnet-5.6", about: "", suspendAdmin: true, editLockMinutes: 60,
         calendars: [], reminderLists: [], modes: [focusMode(), winddownMode(), bedtimeMode()], resources: [])
     if c.firstName == nil { c.firstName = NSFullUserName().split(separator: " ").first.map(String.init) }
-    print("\n  " + bold(aqua("holdup")) + dim("  a few questions. Enter keeps what's in [brackets]."))
+    logo("a few questions. Enter keeps what's in [brackets].")
     c.firstName = try ask("What should it call you?", "Used in popups.", c.firstName ?? "")
     c.about = try ask("What should the AI know about you?", "What you do, your priorities, what distracts you. You can paste several lines.", c.about, paste: true)
     for i in c.modes.indices {
@@ -44,7 +44,7 @@ func setup(_ old: Config?) throws -> Config {
     }
     if c.resources.isEmpty {
         print("\n  " + bold("What should be blocked?"))
-        for (i, r) in catalog.enumerated() { print("  " + aqua(pad("\(i + 1)", 4)) + r.name) }
+        for (i, r) in catalog.enumerated() { print("  " + coral(pad("\(i + 1)", 4)) + r.name) }
         c.resources = try askUntil("Which ones?", "Numbers like 1,2,5, or all.", "all") { a in
             if a.lowercased() == "all" { return catalog }
             let n = a.split(whereSeparator: { $0 == "," || $0 == " " }).map { Int($0) }
@@ -60,6 +60,8 @@ func setup(_ old: Config?) throws -> Config {
         }
         if !folders.isEmpty { c.resources.append(Resource(id: "projects", name: "My projects", folders: folders)) }
     }
+    let until = try askUntil("On holiday at the moment?", "The last day, like 2027-02-07, for gentler rules until then. Or no.", c.holiday?.until ?? "no") { a -> String? in ["no", "none", "off"].contains(a.lowercased()) ? nil : try parseDate(a) }
+    c.holiday = until.map { Holiday(until: $0, laterMinutes: c.holiday?.laterMinutes) }
     c.modes = c.modes.map { fit($0, c.resources) }
     try validate(c); print(""); showModes(c); return c
 }
@@ -81,7 +83,7 @@ func edit(_ change: (inout Config) throws -> Void) throws {
 func modeCommand(_ a: [String]) throws {
     let need: [String: (Int, String)] = ["set": (3, "holdup set bedtime 22:30-06:00 daily"), "from": (3, "holdup from focus 2027-02-08"), "on": (2, "holdup on bedtime"), "off": (2, "holdup off bedtime"), "remove": (2, "holdup remove dinner"),
         "rules": (3, "holdup rules bedtime \"Only allow alarms\""), "block": (3, "holdup block bedtime social video"), "allow": (3, "holdup allow bedtime music"), "allowance": (3, "holdup allowance bedtime 10")]
-    guard let (n, example) = need[a[0]], a.count >= n else { throw Fail("Like this: \(need[a[0]]?.1 ?? "")") }
+    guard let (n, _) = need[a[0]], a.count >= n else { throw Fail("Like this: \(need[a[0]]?.1 ?? "")") }
     try edit { c in
         let id = a[1].lowercased()
         if a[0] == "set" && !c.modes.contains(where: { $0.id == id }) { c.modes.append(fit(id == "bedtime" ? bedtimeMode() : id == "winddown" ? winddownMode() : customMode(id), c.resources)) }
