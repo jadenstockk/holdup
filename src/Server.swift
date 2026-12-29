@@ -2,32 +2,36 @@
 import Foundation
 import Darwin
 
-struct Request: Codable { var cmd: String; var text: String?, resource: String?, answer: String?; var facts: Facts?; var minutes: Int?; var config: Config? }
+struct Request: Codable { var cmd: String; var text: String?, resource: String?, answer: String?; var facts: Facts?; var minutes: Int?; var config: Config?; var urgent: Bool? }
 struct Named: Codable { var id: String, name: String; var until: Double? }
 struct Status: Codable {
     var config: Config; var mode: Mode?, modeEnd: Double?, next: Named?
     var pausedUntil: Double?, cooldownUntil: Double?
-    var used: Int, emergencyUsed: Bool, locked: Bool, hasKey: Bool, talking: Bool
-    var grants: [Named], resources: [Named]; var followUp: Named?
+    var used: Int, urgentLeft: Int, emergencyUsed: Bool, locked: Bool, hasKey: Bool, talking: Bool, holiday: Bool
+    var grants: [Named], resources: [Named]; var followUp: Named?, notice: Notice?
 }
 struct Reply: Codable { var error: String?; var status: Status?; var decision: Decision?; var entries: [Entry]? }
 
 var chat: Chat?, busy = false
 
 func status(_ c: Config, _ s: State) -> Status {
-    let t = epoch(), w = activeWindow(c, now()), suspended = c.suspendAdmin && !((try? admins().contains(c.user)) ?? true)
+    let t = epoch(), w = activeWindow(c, now())
     return Status(config: c, mode: w?.mode, modeEnd: w?.end.timeIntervalSince1970,
         next: nextWindow(c, now()).map { Named(id: $0.mode.id, name: $0.mode.name, until: $0.start.timeIntervalSince1970) },
         pausedUntil: s.pausedUntil > t ? s.pausedUntil : nil, cooldownUntil: s.cooldownUntil > t ? s.cooldownUntil : nil,
-        used: s.usedMinutes, emergencyUsed: s.emergencyUsed, locked: suspended,
-        hasKey: access(base + "/openrouter.key", F_OK) == 0, talking: chat != nil,
-        grants: s.grants.map { Named(id: $0.resource, name: c.name($0.resource), until: $0.until) },
+        used: s.usedMinutes, urgentLeft: w.map { max(0, $0.mode.limits.urgent - s.urgentUsed) } ?? 0, emergencyUsed: s.emergencyUsed, locked: c.suspendAdmin && !isAdmin,
+        hasKey: access(base + "/openrouter.key", F_OK) == 0, talking: chat != nil, holiday: c.onHoliday(now()),
+        grants: s.grants.map { Named(id: $0.resources.joined(separator: ","), name: c.names($0.resources), until: $0.until) },
         resources: c.resources.filter { w?.mode.blocks($0) ?? true }.map { Named(id: $0.id, name: $0.name) },
-        followUp: s.followUp.map { Named(id: $0.reason, name: c.name($0.resource)) })
+        followUp: s.followUp.map { Named(id: $0.reason, name: c.names($0.resources)) }, notice: s.notice)
 }
-func grant(_ id: String, _ reason: String, _ mins: Int, emergency: Bool, wrapUp: String? = nil, _ s: inout State) throws {
-    s.grants.removeAll { $0.resource == id }
-    s.grants.append(Grant(resource: id, reason: reason, from: epoch(), until: epoch() + Double(mins) * 60, emergency: emergency, wrapUp: wrapUp))
+/// Opens these together. If one of them is already open, the minutes are added to its session.
+func grant(_ ids: [String], _ reason: String, _ mins: Int, kind: String, wrapUp: String? = nil, _ s: inout State) throws {
+    let same = s.grants.filter { !Set($0.resources).isDisjoint(with: ids) }
+    s.grants.removeAll { g in same.contains(g) }
+    let from = same.map(\.until).max() ?? epoch(), all = same.flatMap(\.resources)
+    s.grants.append(Grant(resources: all + ids.filter { !all.contains($0) }, reason: reason, from: epoch(), until: from + Double(mins) * 60, kind: kind, wrapUp: wrapUp))
+    if s.notice?.canFinish == true { s.notice = nil }   // "3 minutes left" is no longer true
     try saveState(s)
 }
 func dropStaleChat() {
@@ -43,13 +47,19 @@ func handle(_ r: Request, admin: Bool) throws -> Reply {
     case "say":
         guard let w = window else { throw Fail("No mode is running, so nothing is blocked.") }
         guard !busy else { throw Fail("Still thinking about your last message.") }
-        guard s.followUp == nil else { throw Fail("Say how your last session went first.") }
-        guard s.cooldownUntil <= epoch() else { throw Fail("You can ask again at \(format(s.cooldownUntil, "HH:mm", c.tz)).") }
-        guard s.usedMinutes < w.mode.limits.allowanceMinutes else { throw Fail("Your \(w.mode.limits.allowanceMinutes) minutes for \(w.mode.name) are used up.") }
+        // Something live can break at any time, so urgent requests skip the wait and have minutes of their own.
+        let urgent = r.urgent ?? chat?.urgent ?? false
+        if urgent {
+            guard s.urgentWaitUntil <= epoch() else { throw Fail("You can make another urgent request at \(format(s.urgentWaitUntil, "HH:mm", c.tz)).") }
+            guard s.urgentUsed < w.mode.limits.urgent else { throw Fail("The minutes for urgent fixes are used up.") }
+        } else {
+            guard s.cooldownUntil <= epoch() else { throw Fail("You can ask again at \(format(s.cooldownUntil, "HH:mm", c.tz)).") }
+            guard s.usedMinutes < w.mode.limits.allowanceMinutes else { throw Fail("Your \(w.mode.limits.allowanceMinutes) minutes for \(w.mode.name) are used up.") }
+        }
         let text = tidy(r.text ?? "", 1000)
         guard !text.trimmingCharacters(in: .whitespaces).isEmpty else { throw Fail("Say what you need.") }
         var talk = chat ?? Chat(started: epoch(), reason: text, facts: r.facts ?? Facts())
-        talk.turns.append(Turn(role: "user", text: text))
+        talk.urgent = urgent; talk.turns.append(Turn(role: "user", text: text))
         busy = true; lock.unlock()
         let answer = Result { try askAI(c, s, talk, w) }
         lock.lock(); busy = false
@@ -61,8 +71,11 @@ func handle(_ r: Request, admin: Bool) throws -> Reply {
         if d.decision == "ask" { chat = talk } else {
             chat = nil
             let said = talk.turns.filter { $0.role == "user" }.map(\.text).joined(separator: " / ")
-            record(Entry(time: epoch(), kind: d.decision, mode: w.mode.id, resource: d.resource, reason: said, category: d.category, note: d.message, minutes: d.minutes))
-            if d.decision == "grant" { s.usedMinutes += d.minutes; try grant(d.resource, talk.reason, d.minutes, emergency: false, wrapUp: d.wrapUp, &s) }
+            record(Entry(time: epoch(), kind: d.decision, mode: w.mode.id, resource: d.resources.joined(separator: ","), reason: said, category: d.category, note: d.message, minutes: d.minutes))
+            if d.decision == "grant" {
+                if urgent { s.urgentUsed += d.minutes } else { s.usedMinutes += d.minutes }
+                try grant(d.resources, talk.reason, d.minutes, kind: urgent ? "urgent" : "normal", wrapUp: d.wrapUp, &s)
+            } else if urgent { s.urgentWaitUntil = epoch() + 300; try saveState(s) }
             else { s.cooldownUntil = epoch() + Double(w.mode.limits.cooldownMinutes) * 60; try saveState(s) }
         }
         return Reply(status: status(c, s), decision: d)
@@ -70,20 +83,25 @@ func handle(_ r: Request, admin: Bool) throws -> Reply {
         guard let w = window else { throw Fail("No mode is running, so nothing is blocked.") }
         guard !s.emergencyUsed, w.mode.limits.emergencyMinutes > 0 else { throw Fail("The emergency pass is used. Your friend can still approve a break: holdup friend 15") }
         guard let id = r.resource, c.resources.contains(where: { $0.id == id && w.mode.blocks($0) }) else { throw Fail("Choose one of: \(c.resources.filter(w.mode.blocks).map(\.id).joined(separator: ", "))") }
-        s.emergencyUsed = true; try grant(id, tidy(r.text ?? "", 300), w.mode.limits.emergencyMinutes, emergency: true, &s)
+        s.emergencyUsed = true; try grant([id], tidy(r.text ?? "", 300), w.mode.limits.emergencyMinutes, kind: "emergency", &s)
         record(Entry(time: epoch(), kind: "emergency", mode: w.mode.id, resource: id, reason: tidy(r.text ?? "", 300), category: "other", minutes: w.mode.limits.emergencyMinutes))
         return Reply(status: status(c, s))
     case "done":
         guard !s.grants.isEmpty else { throw Fail("Nothing is open.") }
         for g in s.grants {
-            if !g.emergency { s.usedMinutes = max(0, s.usedMinutes - Int((g.until - epoch()) / 60)) }   // unused minutes come back
-            s.followUp = FollowUp(resource: g.resource, reason: g.reason)
+            let unused = max(0, Int((g.until - epoch()) / 60))   // these come back
+            if g.kind == "normal" { s.usedMinutes = max(0, s.usedMinutes - unused) } else if g.kind == "urgent" { s.urgentUsed = max(0, s.urgentUsed - unused) }
+            s.followUp = FollowUp(resources: g.resources, reason: g.reason)
         }
-        s.grants = []; try saveState(s); return Reply(status: status(c, s))
+        s.grants = []; s.notice = nil; try saveState(s); return Reply(status: status(c, s))
     case "followup":
         guard let f = s.followUp else { return Reply(status: status(c, s)) }
-        record(Entry(time: epoch(), kind: "followup", resource: f.resource, reason: f.reason, note: "did what they said: \(tidy(r.answer ?? "", 200))"))
+        let answer = tidy(r.answer ?? "", 200)   // empty means they skipped it
+        if !answer.isEmpty { record(Entry(time: epoch(), kind: "followup", resource: f.resources.joined(separator: ","), reason: f.reason, note: "did what they said: \(answer)")) }
         s.followUp = nil; try saveState(s); return Reply(status: status(c, s))
+    case "demo":
+        announce(&s, 9, named(c, "1 minute left"), "Finish that sentence and save. This is what a reminder looks like.", until: epoch() + 60); try saveState(s)
+        return Reply(status: status(c, s))
     case "pause":
         guard admin else { throw Fail("Only an administrator can do that.") }
         let m = max(0, min(480, r.minutes ?? 0))
@@ -142,7 +160,7 @@ func serve() throws {
                 guard let line = readLine(fd), let r = try? JSONDecoder().decode(Request.self, from: line) else { return }
                 var reply: Reply
                 do { reply = try handle(r, admin: uid == 0) } catch { reply = Reply(error: "\(error)") }
-                if r.cmd != "status" && r.cmd != "log" { lock.lock(); attempt("apply") { try tick() }; lock.unlock() }   // take effect at once
+                if !["status", "log", "demo"].contains(r.cmd) { lock.lock(); attempt("apply") { try tick() }; lock.unlock() }   // take effect at once
                 if let d = try? JSONEncoder().encode(reply) { send(fd, d) }
             }
         }
