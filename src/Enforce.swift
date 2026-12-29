@@ -133,16 +133,25 @@ func restoreAdmin(_ user: String, _ s: inout State) throws {
     s.adminSuspended = false; try saveState(s); log("admin restored for \(user)")
 }
 
-func notify(_ c: Config, _ text: String) {
-    log("notify: \(text)")
-    guard geteuid() == 0 else { return }
-    let safe = text.filter { $0 != "\"" && $0 != "\\" }
-    run("/bin/launchctl", ["asuser", "\(getpwnam(c.user).pointee.pw_uid)", "/usr/bin/sudo", "-u", c.user, "/usr/bin/osascript", "-e", "display notification \"\(safe)\" with title \"holdup\""])
+// MARK: popups
+func popup(_ c: Config, _ p: Popup) {
+    log("popup: \(p.title) | \(p.text)")
+    guard geteuid() == 0, let d = try? JSONEncoder().encode(p) else { return }
+    let r = Process(); r.executableURL = URL(fileURLWithPath: "/bin/launchctl")
+    r.arguments = ["asuser", "\(getpwnam(c.user).pointee.pw_uid)", "/usr/bin/sudo", "-u", c.user, "/Library/Holdup/holdup", "_popup", String(data: d, encoding: .utf8)!]
+    r.standardOutput = FileHandle.nullDevice; r.standardError = FileHandle.nullDevice
+    try? r.run()   // not waited for: it stays on screen for a while
 }
+func nudge(_ c: Config, _ m: Mode?) -> String {
+    for list in [m?.nudges, c.nudges, generalNudges] { if let n = list?.randomElement() { return tidy(n, 160) } }
+    return ""
+}
+func named(_ c: Config, _ s: String) -> String { c.firstName.map { "\(s), \(tidy($0, 30))" } ?? s }
+func plural(_ n: Int) -> String { n == 1 ? "1 minute" : "\(n) minutes" }
 
 // MARK: one pass, every 3 seconds. The caller holds the lock.
 let lock = NSLock()
-var lastGood: Config?, lastError = "", reminded: Set<String> = []
+var lastGood: Config?, lastError = "", reminded: Set<String> = [], lastWindow: Window?, seenWindow = false
 func attempt(_ what: String, _ f: () throws -> Void) {
     do { try f() } catch { let e = "\(what): \(error)"; if e != lastError { lastError = e; log(e) } }
 }
@@ -154,12 +163,19 @@ func currentConfig() throws -> Config {
 func expireGrants(_ c: Config, _ s: inout State, _ w: Window?) throws {
     let before = s, newPeriod = w != nil && s.period != w!.key
     let over = { (g: Grant) in g.until <= epoch() || w == nil || newPeriod }
-    for g in s.grants where over(g) { s.followUp = FollowUp(resource: g.resource, reason: g.reason) }
+    for g in s.grants where over(g) {
+        s.followUp = FollowUp(resource: g.resource, reason: g.reason)
+        if let w = w, !newPeriod { popup(c, Popup(title: named(c, "Time's up"), text: nudge(c, w.mode))) }
+    }
     s.grants.removeAll(where: over)
     // Allowances belong to one run of a mode, so bedtime doesn't get a fresh one at midnight.
     if newPeriod { s.period = w!.key; s.usedMinutes = 0; s.emergencyUsed = false; s.cooldownUntil = 0; chat = nil }
-    for i in s.grants.indices where !s.grants[i].warned && s.grants[i].until - epoch() < 120 {
-        s.grants[i].warned = true; notify(c, "\(c.name(s.grants[i].resource)) locks in 2 minutes. Save your work.")
+    for i in s.grants.indices where !s.grants[i].warned {
+        // Three minutes before the end, or for the last third of a very short session.
+        let g = s.grants[i], left = g.until - epoch(); guard left <= min(180, (g.until - g.from) / 3) else { continue }
+        s.grants[i].warned = true
+        let text = g.wrapUp.flatMap { $0.isEmpty ? nil : $0 } ?? "Save your work. \(c.name(g.resource)) locks soon."
+        popup(c, Popup(title: named(c, "\(plural(max(1, Int((left / 60).rounded())))) left"), text: text, until: g.until, canFinish: true))
     }
     if s != before { try saveState(s) }
 }
@@ -182,11 +198,16 @@ func tick() throws {
         try lockFolders(c, active, &s)
     }
     if blocking { stopApps(blocked(\.apps), blocked(\.commands), getpwnam(c.user).pointee.pw_uid) } else { asked = [:] }
+    if seenWindow, w?.key != lastWindow?.key {
+        if let w = w { popup(c, Popup(title: "\(w.mode.name) until \(format(w.end, "HH:mm", c.tz))", text: nudge(c, w.mode))) }
+        else if let old = lastWindow, format(old.start, "d", c.tz) == format(old.end, "d", c.tz) { popup(c, Popup(title: named(c, "\(old.mode.name) is over"), text: nudge(c, nil))) }
+    }
+    seenWindow = true; lastWindow = w
     if w == nil, let next = nextWindow(c, now()) {
         let left = Int((next.start.timeIntervalSince(now()) / 60).rounded(.up))
         // Only the closest reminder that applies, once.
         if let m = next.mode.warn.filter({ left <= $0 }).min(), reminded.insert("\(next.key)/\(m)").inserted {
-            notify(c, "\(next.mode.name) starts in \(left) minutes. \(left > 10 ? "Start wrapping up." : "Save your work.")")
+            popup(c, Popup(title: "\(next.mode.name) in \(plural(left))", text: left > 10 ? nudge(c, next.mode) : named(c, "Time to save your work") + ".", until: left <= 15 ? next.start.timeIntervalSince1970 : nil))
         }
     }
 }

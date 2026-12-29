@@ -178,7 +178,7 @@ func showHelp() {
     for (title, rows) in [
         ("Every day", [("holdup", "see where you are and ask for something"), ("holdup \"why\"", "ask straight away"), ("holdup done", "finish early, get your minutes back"), ("holdup log", "past requests and patterns"), ("holdup emergency", "one short pass, no questions"), ("holdup friend 30", "your friend approves a break")]),
         ("Your schedule", [("holdup modes", "see your modes"), ("holdup set bedtime 22:30-06:00 daily", "change a mode, or make a new one"), ("holdup from focus 2027-02-08", "start it on a date"), ("holdup off bedtime", "switch one off, or on"), ("holdup block bedtime social", "block or allow something in a mode"), ("holdup allowance bedtime 10", "minutes the AI can give"), ("holdup rules bedtime \"...\"", "tell the AI how to judge"), ("holdup remove dinner", "delete a mode")]),
-        ("Settings", [("holdup setup", "answer the questions again"), ("holdup config > my.json", "save everything to a file"), ("holdup apply my.json", "use an edited file"), ("sudo holdup key", "change the OpenRouter key")]),
+        ("Settings", [("holdup setup", "answer the questions again"), ("holdup about me.txt", "what the AI knows about you, from a file"), ("holdup popup", "see what a reminder looks like"), ("holdup config > my.json", "save everything to a file"), ("holdup apply my.json", "use an edited file"), ("sudo holdup key", "change the OpenRouter key")]),
     ] { print("\n  " + bold(title)); for (x, y) in rows { print("  " + aqua(pad(x, 39)) + dim(y)) } }
     print("")
 }
@@ -189,6 +189,10 @@ func cli() throws {
     case "_facts":
         let f = (try? JSONDecoder().decode([[String]].self, from: Data((args.count > 1 ? args[1] : "").utf8))) ?? [[], []]
         printFacts(f[0], f[1])
+    case "_popup": showPopup(try JSONDecoder().decode(Popup.self, from: Data((args.count > 1 ? args[1] : "").utf8)))
+    case "popup":   // see what one looks like
+        let c = try? call(Request(cmd: "status")).status!.config
+        showPopup(Popup(title: (c.map { named($0, "1 minute left") }) ?? "1 minute left", text: "Finish that sentence and save. This is what a reminder looks like.", until: Date().timeIntervalSince1970 + 60))
     case nil: try negotiate(nil)
     case "status": let st = try call(Request(cmd: "status")).status!; dashboard(st, spinning("Checking your calendar and reminders") { readFacts(st) }); print("")
     case "log": try history()
@@ -200,6 +204,9 @@ func cli() throws {
     case "setup":
         if args.count > 1 { try writeConfig(setup(try? readConfig(args[1])), args[1]) }   // the installer uses this
         else { let c = try setup(call(Request(cmd: "status")).status!.config); _ = try call(Request(cmd: "configure", config: c)); say("Saved.", green) }
+    case "about":
+        guard args.count > 1 else { print("\n" + prose(try call(Request(cmd: "status")).status!.config.about, maxAbout) + "\n"); return }
+        let text = try String(contentsOfFile: args[1], encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines); try edit { $0.about = text }
     case "config": print(try configText(call(Request(cmd: "status")).status!.config))
     case "apply":
         guard args.count == 2 else { throw Fail("Like this: holdup apply my.json") }

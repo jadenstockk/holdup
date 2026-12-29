@@ -25,9 +25,9 @@ func status(_ c: Config, _ s: State) -> Status {
         resources: c.resources.filter { w?.mode.blocks($0) ?? true }.map { Named(id: $0.id, name: $0.name) },
         followUp: s.followUp.map { Named(id: $0.reason, name: c.name($0.resource)) })
 }
-func grant(_ id: String, _ reason: String, _ mins: Int, emergency: Bool, _ s: inout State) throws {
+func grant(_ id: String, _ reason: String, _ mins: Int, emergency: Bool, wrapUp: String? = nil, _ s: inout State) throws {
     s.grants.removeAll { $0.resource == id }
-    s.grants.append(Grant(resource: id, reason: reason, from: epoch(), until: epoch() + Double(mins) * 60, emergency: emergency))
+    s.grants.append(Grant(resource: id, reason: reason, from: epoch(), until: epoch() + Double(mins) * 60, emergency: emergency, wrapUp: wrapUp))
     try saveState(s)
 }
 func dropStaleChat() {
@@ -62,7 +62,7 @@ func handle(_ r: Request, admin: Bool) throws -> Reply {
             chat = nil
             let said = talk.turns.filter { $0.role == "user" }.map(\.text).joined(separator: " / ")
             record(Entry(time: epoch(), kind: d.decision, mode: w.mode.id, resource: d.resource, reason: said, category: d.category, note: d.message, minutes: d.minutes))
-            if d.decision == "grant" { s.usedMinutes += d.minutes; try grant(d.resource, talk.reason, d.minutes, emergency: false, &s) }
+            if d.decision == "grant" { s.usedMinutes += d.minutes; try grant(d.resource, talk.reason, d.minutes, emergency: false, wrapUp: d.wrapUp, &s) }
             else { s.cooldownUntil = epoch() + Double(w.mode.limits.cooldownMinutes) * 60; try saveState(s) }
         }
         return Reply(status: status(c, s), decision: d)

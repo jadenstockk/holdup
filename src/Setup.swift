@@ -2,9 +2,12 @@
 import Foundation
 import Darwin
 
-func ask(_ q: String, _ hint: String, _ current: String) throws -> String {
+func ask(_ q: String, _ hint: String, _ current: String, paste: Bool = false) throws -> String {
     print("\n  " + bold(q) + "\n  " + dim(hint))
-    guard let a = prompt("  " + (current.isEmpty ? "" : dim("[\(cut(current, width - 12))] ")) + aqua("› ")) else { throw Fail("Setup cancelled. Nothing was saved.") }
+    guard var a = prompt("  " + (current.isEmpty ? "" : dim("[\(cut(current, width - 12))] ")) + aqua("› ")) else { throw Fail("Setup cancelled. Nothing was saved.") }
+    // Pasted lines arrive together, so take the rest before asking the next question.
+    var p = pollfd(fd: 0, events: Int16(POLLIN), revents: 0)
+    while paste, isatty(0) == 1, poll(&p, 1, 200) > 0, let more = Swift.readLine() { a += "\n" + more }
     return a.isEmpty ? current : a
 }
 /// Asks again until the answer makes sense.
@@ -26,9 +29,11 @@ func when(_ m: Mode) -> String { m.on ? "\(m.start)-\(m.end) \(m.days.count == 7
 
 func setup(_ old: Config?) throws -> Config {
     var c = old ?? Config(user: NSUserName(), timezone: TimeZone.current.identifier, model: "anthropic/claude-sonnet-5.6", about: "", suspendAdmin: true, editLockMinutes: 60,
-        calendars: [], reminderLists: [], modes: [focusMode(), bedtimeMode()], resources: [])
+        calendars: [], reminderLists: [], modes: [focusMode(), winddownMode(), bedtimeMode()], resources: [])
+    if c.firstName == nil { c.firstName = NSFullUserName().split(separator: " ").first.map(String.init) }
     print("\n  " + bold(aqua("holdup")) + dim("  a few questions. Enter keeps what's in [brackets]."))
-    c.about = try ask("What should the AI know about you?", "What you do, and what usually distracts you.", c.about)
+    c.firstName = try ask("What should it call you?", "Used in popups.", c.firstName ?? "")
+    c.about = try ask("What should the AI know about you?", "What you do, your priorities, what distracts you. You can paste several lines.", c.about, paste: true)
     for i in c.modes.indices {
         let m = c.modes[i]
         let w = try askUntil("When is \(m.name)?", "Times and days, like 08:00-16:00 mon-fri, 22:30-06:00 daily, or off.", when(m), parseWhen)
@@ -55,6 +60,7 @@ func setup(_ old: Config?) throws -> Config {
         }
         if !folders.isEmpty { c.resources.append(Resource(id: "projects", name: "My projects", folders: folders)) }
     }
+    c.modes = c.modes.map { fit($0, c.resources) }
     try validate(c); print(""); showModes(c); return c
 }
 func showModes(_ c: Config) {
@@ -78,7 +84,7 @@ func modeCommand(_ a: [String]) throws {
     guard let (n, example) = need[a[0]], a.count >= n else { throw Fail("Like this: \(need[a[0]]?.1 ?? "")") }
     try edit { c in
         let id = a[1].lowercased()
-        if a[0] == "set" && !c.modes.contains(where: { $0.id == id }) { c.modes.append(id == "bedtime" ? bedtimeMode() : customMode(id)) }
+        if a[0] == "set" && !c.modes.contains(where: { $0.id == id }) { c.modes.append(fit(id == "bedtime" ? bedtimeMode() : id == "winddown" ? winddownMode() : customMode(id), c.resources)) }
         guard let i = c.modes.firstIndex(where: { $0.id == id }) else { throw Fail("No mode called '\(id)'. You have: \(c.modes.map(\.id).joined(separator: ", "))") }
         let all = c.resources.map(\.id), rest = Array(a.dropFirst(2))
         switch a[0] {

@@ -36,8 +36,13 @@ It asks a few questions, then for an administrator's password. Remove it with `s
 | `holdup modes` | See your schedule |
 | `holdup set bedtime 22:30-06:00 daily` | Change a mode, or make a new one |
 | `holdup rules bedtime "..."` | Tell the AI how to judge |
+| `holdup about me.txt` | Tell the AI about you: priorities, traps, what counts as a good reason |
 
 `holdup help` lists everything.
+
+## Popups
+
+A card appears when a session is nearly over, with a countdown and a line about what you were doing. It shrinks to a small timer, and "I'm done" gives back the minutes you didn't use. You also get reminders before a mode starts, and a nudge when one begins or ends. Try `holdup popup`.
 
 ## Making it hard to bypass
 
@@ -53,7 +58,8 @@ Settings lock during a mode and for an hour before one (`editLockMinutes`), so y
 
 Run `holdup config > my.json`, edit it, then `holdup apply my.json`.
 
-- **modes**: times, days, what they block, limits, and `rules`, which guide the AI in plain words
+- **modes**: times, days, what they block, limits, `rules`, which guide the AI in plain words, and `nudges`, the lines its popups use
+- **about**, **firstName**, **nudges**: who you are, and lines for popups
 - **resources**: groups of `apps` (bundle ids), `websites`, `folders` and `commands`. `"~/Projects/*"` style folders are written in full, like `/Users/you/Projects/*`
 - **model**: any OpenRouter model with structured outputs
 - **calendars**, **reminderLists**: names to read. Empty means all
@@ -75,6 +81,7 @@ Each request sends OpenRouter your messages, what you wrote about yourself, rece
 | `Judge.swift` | The AI prompt, and the limits applied to its answers |
 | `Enforce.swift` | Blocking apps, sites and folders, and admin rights |
 | `Server.swift` | The service the command talks to |
+| `Popup.swift` | The on-screen cards |
 | `Setup.swift`, `CLI.swift`, `Facts.swift` | Setup, screens, Calendar and Reminders |
 
 The AI only recommends. The service, which runs as root, applies the limits. `./test/run.sh` tests it all with a mock AI and changes nothing real.

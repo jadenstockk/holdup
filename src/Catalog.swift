@@ -17,13 +17,28 @@ func focusMode(_ id: String = "focus", _ name: String = "Focus") -> Mode {
         rules: "Classes, coursework and exams come first. Allow anything that clearly serves them. Side projects, new features and tidying up can wait until afterwards.",
         limits: Limits(allowanceMinutes: 60, maxSessionMinutes: 25, cooldownMinutes: 10, emergencyMinutes: 10, maxMessages: 5))
 }
+/// The hour or two before bed: no tech projects or feeds, but quieter things stay open.
+func winddownMode() -> Mode {
+    Mode(id: "winddown", name: "Wind-down", on: false, days: weekOrder, start: "21:00", end: "22:30", from: nil, block: ["code", "ai", "video", "social", "games", "projects"], warn: [10],
+        rules: "Tech work and feeds stop before bed. Allow something only if it is truly needed tonight. Building features, side projects and videos are not. Point them to something calm and offline, or people.",
+        limits: Limits(allowanceMinutes: 20, maxSessionMinutes: 15, cooldownMinutes: 15, emergencyMinutes: 10, maxMessages: 4),
+        nudges: ["Close the laptop and pick up a book?", "Put some music on and get things ready for tomorrow.", "Write down where you stopped. It'll keep."])
+}
 func bedtimeMode() -> Mode {
     Mode(id: "bedtime", name: "Bedtime", on: true, days: weekOrder, start: "22:30", end: "06:00", from: nil, block: ["*"], warn: [60, 15],
         rules: "The goal is to be asleep earlier. The answer is nearly always no: say goodnight kindly, and mention the first thing in tomorrow's calendar if there is one. Offer to note the idea for the morning. Allow only something that truly can't wait until morning, for as short as possible. Finishing one more thing, being in the zone or not being tired are not reasons. Never suggest exercise or starting anything new.",
-        limits: Limits(allowanceMinutes: 15, maxSessionMinutes: 10, cooldownMinutes: 20, emergencyMinutes: 10, maxMessages: 3))
+        limits: Limits(allowanceMinutes: 15, maxSessionMinutes: 10, cooldownMinutes: 20, emergencyMinutes: 10, maxMessages: 3),
+        nudges: ["Lights out soon. Tomorrow will thank you.", "Nothing here gets better after midnight.", "Phone down, brain off. Goodnight."])
 }
 func customMode(_ id: String) -> Mode {
     var m = focusMode(id, id.replacingOccurrences(of: "-", with: " ").capitalized)
     m.rules = "They want this time to themselves. Allow only what clearly can't wait until it ends."
     m.limits.allowanceMinutes = 30; return m
+}
+/// Shown in popups when nothing more personal is set.
+let generalNudges = ["Read a few pages?", "Go for a short walk?", "See who's around for a chat?", "Stretch and get some water.", "Write a few lines about your day?"]
+/// Drops anything a mode blocks that this setup doesn't have.
+func fit(_ m: Mode, _ rs: [Resource]) -> Mode {
+    var m = m; guard !m.block.contains("*") else { return m }
+    m.block = m.block.filter { b in rs.contains { $0.id == b } }; if m.block.isEmpty { m.block = ["*"] }; return m
 }

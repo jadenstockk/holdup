@@ -19,6 +19,7 @@ struct Mode: Codable, Equatable {
     var warn: [Int]                                  // minutes before the start to send a reminder
     var rules: String                                // guidance for the AI, in plain words
     var limits: Limits
+    var nudges: [String]?                            // popup lines for this mode, instead of the general ones
     func blocks(_ r: Resource) -> Bool { block.contains("*") || block.contains(r.id) }
 }
 struct Config: Codable, Equatable {
@@ -26,12 +27,13 @@ struct Config: Codable, Equatable {
     var suspendAdmin: Bool, editLockMinutes: Int
     var calendars: [String], reminderLists: [String]
     var modes: [Mode], resources: [Resource]
+    var firstName: String?, nudges: [String]?        // used in popups
     var tz: TimeZone { TimeZone(identifier: timezone)! }
     func name(_ id: String) -> String { resources.first { $0.id == id }?.name ?? id }
 }
 
 struct LockedFolder: Codable, Equatable { var path: String, resource: String; var ino: UInt64; var uid: UInt32, gid: UInt32; var mode: UInt16 }
-struct Grant: Codable, Equatable { var resource: String, reason: String; var from: Double, until: Double; var emergency = false, warned = false }
+struct Grant: Codable, Equatable { var resource: String, reason: String; var from: Double, until: Double; var emergency = false, warned = false; var wrapUp: String? }
 struct FollowUp: Codable, Equatable { var resource: String, reason: String }
 struct State: Codable, Equatable {
     var pausedUntil: Double = 0
@@ -43,6 +45,10 @@ struct State: Codable, Equatable {
     var followUp: FollowUp?
 }
 struct Entry: Codable { var time: Double; var kind: String; var mode: String?; var resource = "", reason = "", category = "", note = ""; var minutes = 0 }
+
+/// Free text with its line breaks, but nothing that could upset a terminal.
+func prose(_ s: String, _ max: Int) -> String { String(s.split(separator: "\n", omittingEmptySubsequences: false).map { tidy(String($0), max) }.joined(separator: "\n").prefix(max)) }
+let maxAbout = 6000
 
 // MARK: options (the overrides exist for testing)
 var args = Array(CommandLine.arguments.dropFirst())
@@ -86,6 +92,7 @@ func loadConfig() throws -> Config { let c = try readConfig(base + "/config.json
 func validate(_ c: Config) throws {
     guard TimeZone(identifier: c.timezone) != nil else { throw Fail("unknown timezone '\(c.timezone)'") }
     guard getpwnam(c.user) != nil else { throw Fail("no such user '\(c.user)'") }
+    guard c.about.count <= maxAbout else { throw Fail("The text about you is too long: \(c.about.count) of \(maxAbout) characters") }
     guard (0...720).contains(c.editLockMinutes) else { throw Fail("editLockMinutes must be 0 to 720") }
     for (what, ids) in [("mode", c.modes.map(\.id)), ("resource", c.resources.map(\.id))] {
         guard Set(ids).count == ids.count else { throw Fail("two \(what)s share an id") }
