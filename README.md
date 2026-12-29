@@ -1,6 +1,6 @@
-<p align="center"><img src="assets/icon.png" width="150" alt="A sleepy little hand, held up"></p>
+<p align="center"><img src="assets/banner.png" width="800" alt="holdup: ask before you open it"></p>
 <h1 align="center">holdup</h1>
-<p align="center">Ask before you open it.<br>A gentle Mac blocker you negotiate with, for people who get distracted easily.</p>
+<p align="center">A gentle Mac blocker you negotiate with.<br>Built for students who get distracted easily, and flexible enough for anyone.</p>
 
 <p align="center"><img src="assets/menu.png" width="330" alt="The menu bar panel: a session with a countdown, a short conversation and today's active time"></p>
 
@@ -16,6 +16,12 @@ You choose times to protect, such as study hours or bedtime. During them, the ap
   ┃ It'll still be there tomorrow, and your lecture is at 08:00.
   ┃ Want to write down where you stopped? Goodnight.
 ```
+
+## Who it's for
+
+Mainly students. Out of the box it protects study hours and bedtime, checks your calendar and reminders for classes, exams and deadlines, and relaxes in the holidays.
+
+Not studying? Say no when setup asks, and you get focus hours for work instead. Every mode, rule, app, website and reminder can be changed, and you can add modes of your own.
 
 ## Install
 
