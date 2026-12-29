@@ -18,10 +18,13 @@ let appSites: [String: [String]] = [
     "com.openai.codex": ["chatgpt.com"], "com.openai.chat": ["chatgpt.com"], "codex": ["chatgpt.com"], "gemini": ["gemini.google.com"],
     "com.figma.Desktop": ["figma.com"], "com.hnc.Discord": ["discord.com"], "net.whatsapp.WhatsApp": ["web.whatsapp.com"],
 ]
-func focusMode(_ id: String = "focus", _ name: String = "Focus") -> Mode {
-    Mode(id: id, name: name, on: true, days: Array(weekOrder.prefix(5)), start: "08:00", end: "16:00", from: nil, block: ["*"], warn: [5],
-        rules: "Their main work or study comes first. Allow anything that clearly serves it. Side projects, new features and tidying up can wait until afterwards.",
-        limits: Limits(allowanceMinutes: 60, maxSessionMinutes: 25, cooldownMinutes: 10, emergencyMinutes: 10, maxMessages: 5), holiday: "off")
+/// Study hours by default. Anyone who isn't studying gets the same mode with rules for work.
+func focusMode(student: Bool = true) -> Mode {
+    Mode(id: "focus", name: student ? "Study" : "Focus", on: true, days: Array(weekOrder.prefix(5)), start: "08:00", end: "16:00", from: nil, block: ["*"], warn: [5],
+        rules: student ? "Classes, coursework and exams come first. Allow anything that clearly serves them. Between classes, suggest reading ahead. Side projects, new features and tidying up can wait until afterwards."
+            : "Their main work comes first. Allow anything that clearly serves it. Side projects, new ideas and tidying up can wait until afterwards.",
+        limits: Limits(allowanceMinutes: 60, maxSessionMinutes: 25, cooldownMinutes: 10, emergencyMinutes: 10, maxMessages: 5),
+        nudges: student ? ["Next class: skim the reading now?", "One small step on the next assignment?", "Find a quiet spot and read ahead?"] : ["What's the one thing that matters today?", "One small step on the hard part?"], holiday: "off")
 }
 /// The hour or two before bed: no tech projects or feeds, but quieter things stay open.
 func winddownMode() -> Mode {
@@ -37,7 +40,7 @@ func bedtimeMode() -> Mode {
         nudges: ["Lights out soon. Tomorrow will thank you.", "Nothing here gets better after midnight.", "Phone down, brain off. Goodnight."])
 }
 func customMode(_ id: String) -> Mode {
-    var m = focusMode(id, id.replacingOccurrences(of: "-", with: " ").capitalized)
+    var m = focusMode(); m.id = id; m.name = id.replacingOccurrences(of: "-", with: " ").capitalized; m.nudges = nil
     m.rules = "They want this time to themselves. Allow only what clearly can't wait until it ends."
     m.limits.allowanceMinutes = 30; m.holiday = nil; return m
 }

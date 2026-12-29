@@ -4,7 +4,7 @@ finish(){ [ -n "$DONE" ] || BAD=1; kill $D $AI $P 2>/dev/null; wait 2>/dev/null;
 cd "${REPO:-$(dirname "$0")/..}"; ROOT=$PWD; T=$(mktemp -d /private/tmp/hu.XXXX); H=$(mktemp -d ~/holdup-test-XXXX); trap finish EXIT; mkdir -p $T/base "$T/bin" $H/shop $H/other; echo hi > $H/shop/f
 cp /etc/hosts $T/hosts; echo "root nobody $USER" > $T/admins; echo sk-or-test > $T/base/openrouter.key
 # Settings come from the real setup questions, answered by script.
-printf '%s\n' Sam "I test things" "08:00-16:00 mon" now off "22:30-06:00 daily" now 1,4 "$H/shop, $H/*" no | NO_COLOR=1 ./holdup setup $T/base/config.json > $T/setup || { cat $T/setup; exit 1; }
+printf '%s\n' Sam "I test things" yes "08:00-16:00 mon" now off "22:30-06:00 daily" now 1,4 "$H/shop, $H/*" no | NO_COLOR=1 ./holdup setup $T/base/config.json > $T/setup || { cat $T/setup; exit 1; }
 python3 - $T $H <<'P'
 import json,sys
 T,H=sys.argv[1:]; p=T+"/base/config.json"; c=json.load(open(p)); r=c["resources"]

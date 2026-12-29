@@ -4,7 +4,7 @@ import Darwin
 
 func ask(_ q: String, _ hint: String, _ current: String, paste: Bool = false) throws -> String {
     print("\n  " + bold(q) + "\n  " + dim(hint))
-    guard var a = prompt("  " + (current.isEmpty ? "" : dim("[\(cut(current, width - 12))] ")) + coral("› ")) else { throw Fail("Setup cancelled. Nothing was saved.") }
+    guard var a = prompt("  " + (current.isEmpty ? "" : dim("[\(cut(current, width - 12))] ")) + blue("› ")) else { throw Fail("Setup cancelled. Nothing was saved.") }
     // Pasted lines arrive together, so take the rest before asking the next question.
     var p = pollfd(fd: 0, events: Int16(POLLIN), revents: 0)
     while paste, isatty(0) == 1, poll(&p, 1, 200) > 0, let more = Swift.readLine() { a += "\n" + more }
@@ -34,6 +34,12 @@ func setup(_ old: Config?) throws -> Config {
     logo("a few questions. Enter keeps what's in [brackets].")
     c.firstName = try ask("What should it call you?", "Used in popups.", c.firstName ?? "")
     c.about = try ask("What should the AI know about you?", "What you do, your priorities, what distracts you. You can paste several lines.", c.about, paste: true)
+    if old == nil {
+        let student = try askUntil("Are you studying at the moment?", "yes sets up study hours around classes. no sets them up for work instead.", "yes") { a -> Bool in
+            switch a.lowercased().first { case "y": return true; case "n": return false; default: throw Fail("yes or no?") }
+        }
+        c.modes = c.modes.map { $0.id == "focus" ? focusMode(student: student) : $0 }
+    }
     for i in c.modes.indices {
         let m = c.modes[i]
         let w = try askUntil("When is \(m.name)?", "Times and days, like 08:00-16:00 mon-fri, 22:30-06:00 daily, or off.", when(m), parseWhen)
@@ -44,7 +50,7 @@ func setup(_ old: Config?) throws -> Config {
     }
     if c.resources.isEmpty {
         print("\n  " + bold("What should be blocked?"))
-        for (i, r) in catalog.enumerated() { print("  " + coral(pad("\(i + 1)", 4)) + r.name) }
+        for (i, r) in catalog.enumerated() { print("  " + blue(pad("\(i + 1)", 4)) + r.name) }
         c.resources = try askUntil("Which ones?", "Numbers like 1,2,5, or all.", "all") { a in
             if a.lowercased() == "all" { return catalog }
             let n = a.split(whereSeparator: { $0 == "," || $0 == " " }).map { Int($0) }

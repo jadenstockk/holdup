@@ -89,15 +89,20 @@ struct MenuView: View {
     func text(_ s: String, _ size: CGFloat = 13, _ w: Font.Weight = .regular, _ c: Color = Look.ink) -> some View { Text(s).font(.system(size: size, weight: w, design: .rounded)).foregroundStyle(c) }
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 9) {
-                Image(nsImage: iconImage).resizable().frame(width: 34, height: 34)
-                text("holdup", 17, .bold); Spacer()
-                if m.status?.holiday == true { text("Holiday", 11, .semibold, Look.sage).padding(.horizontal, 9).padding(.vertical, 4).background(Capsule().fill(Look.sage.opacity(0.17))) }
-            }
+            header
             if let s = m.status { now(s); if s.mode != nil, s.pausedUntil == nil { talk(s) } } else { Box { text("The holdup service isn't answering.", 13, .semibold); text(m.problem ?? "Starting…", 12, .regular, Look.soft) } }
             time
             if let s = m.status { footer(s) }
         }.padding(14).frame(width: 330).background(Look.back)
+    }
+    var header: some View {
+        HStack(spacing: 10) {
+            Image(nsImage: iconImage).resizable().frame(width: 44, height: 44)
+            text("holdup", 21, .bold, .white); Spacer()
+            if m.status?.holiday == true { text("Holiday", 11, .semibold, Color(nsColor: rgb(0x1D3FD8))).padding(.horizontal, 9).padding(.vertical, 4).background(Capsule().fill(.white)) }
+            else { Star().fill(.white).frame(width: 13, height: 17).rotationEffect(.degrees(12)); Star().fill(.white.opacity(0.7)).frame(width: 8, height: 11).offset(x: -5, y: 9) }
+        }.padding(.horizontal, 11).padding(.vertical, 8)
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(LinearGradient(colors: [Color(nsColor: rgb(0x1636CF)), Color(nsColor: rgb(0x3F6DF6))], startPoint: .leading, endPoint: .trailing)))
     }
     @ViewBuilder func now(_ s: Status) -> some View {
         let tz = s.config.tz
@@ -112,20 +117,20 @@ struct MenuView: View {
                 if let n = s.next, let u = n.until { text("Next: \(n.name), \(format(u, u - m.clock < 86400 ? "HH:mm" : "EEE d MMM HH:mm", tz))", 12, .regular, Look.soft) }
             }
             ForEach(s.grants, id: \.id) { g in
-                HStack { Circle().fill(Look.sage).frame(width: 7, height: 7); text(g.name, 12, .semibold).lineLimit(2); Spacer(); text(m.holdupClock(g.until ?? 0), 13, .bold, Look.coral).monospacedDigit() }
+                HStack { Circle().fill(Look.sky).frame(width: 7, height: 7); text(g.name, 12, .semibold).lineLimit(2); Spacer(); text(m.holdupClock(g.until ?? 0), 13, .bold, Look.accent).monospacedDigit() }
             }
             if !s.grants.isEmpty { Button("I'm done", action: m.done).buttonStyle(Pill(strong: true)) }
         }
     }
     func meter(_ a: Double, _ b: Double) -> some View {
-        GeometryReader { g in ZStack(alignment: .leading) { Capsule().fill(Look.blush); Capsule().fill(Look.coral).frame(width: max(a > 0 ? 7 : 0, g.size.width * min(1, a / b))) } }.frame(height: 7)
+        GeometryReader { g in ZStack(alignment: .leading) { Capsule().fill(Look.tint); Capsule().fill(Look.accent).frame(width: max(a > 0 ? 7 : 0, g.size.width * min(1, a / b))) } }.frame(height: 7)
     }
     @ViewBuilder func talk(_ s: Status) -> some View {
         Box {
             if m.lines.isEmpty { text("What do you need, and why now?", 13, .semibold) }
             ForEach(m.lines.suffix(4)) { l in
                 HStack { if l.mine { Spacer(minLength: 30) }
-                    text(l.text, 12).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 11).padding(.vertical, 7).background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(l.mine ? Look.blush : Look.back))
+                    text(l.text, 12).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 11).padding(.vertical, 7).background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(l.mine ? Look.tint : Look.back))
                     if !l.mine { Spacer(minLength: 30) } }
             }
             if m.thinking { text("Thinking it over…", 12, .regular, Look.soft) }
@@ -147,7 +152,7 @@ struct MenuView: View {
     var time: some View {
         let (apps, sites) = ranked([m.today]), top = apps.prefix(4), most = top.first.map { $0.active + $0.watching } ?? 1
         return Box {
-            HStack(alignment: .firstTextBaseline) { text("Active today", 13, .semibold); Spacer(); text(duration(m.today.active), 15, .bold, Look.coral) }
+            HStack(alignment: .firstTextBaseline) { text("Active today", 13, .semibold); Spacer(); text(duration(m.today.active), 15, .bold, Look.accent) }
             if top.isEmpty { text("Counting starts now.", 12, .regular, Look.soft) }
             ForEach(top, id: \.name) { a in bar(a.name, a.active + a.watching, most) }
             if let s = sites.first { Divider().overlay(Look.line); ForEach(sites.prefix(3), id: \.0) { bar($0.0, $0.1, s.1) } }
@@ -212,12 +217,12 @@ func render(_ what: String, _ file: String, dark: Bool) throws {
     _ = NSApplication.shared
     var c = Config(user: "sam", timezone: TimeZone.current.identifier, model: "", about: "", suspendAdmin: true, editLockMinutes: 60, calendars: [], reminderLists: [], modes: [], resources: [], firstName: "Sam")
     let t = epoch(), mode = gentle(winddownMode()); c.modes = [mode]
-    let m = Model(); m.lines = [Line(mine: true, text: "The checkout on a client's site is down"), Line(mine: false, text: "Go and fix it. I've opened the project and your AI tools.")]
+    let m = Model(); m.lines = [Line(mine: true, text: "My essay is due at midnight and my notes are in Drive"), Line(mine: false, text: "Go for it. I've opened what you need. Finish the conclusion first.")]
     m.status = Status(config: c, mode: mode, modeEnd: t + 5400, next: nil, pausedUntil: nil, cooldownUntil: nil, used: 10, urgentLeft: 15, emergencyUsed: false, locked: true, hasKey: true, talking: false, holiday: true,
-        grants: [Named(id: "a", name: "Client site + AI tools", until: t + 582)], resources: catalog.map { Named(id: $0.id, name: $0.name) }, followUp: nil, notice: nil)
+        grants: [Named(id: "a", name: "Notes + writing", until: t + 582)], resources: catalog.map { Named(id: $0.id, name: $0.name) }, followUp: nil, notice: nil)
     m.today.apps = ["a": Usage(name: "Safari", active: 4380, watching: 1500), "b": Usage(name: "Obsidian", active: 2700), "c": Usage(name: "Xcode", active: 1980), "d": Usage(name: "Messages", active: 840)]
     m.today.sites = ["youtube.com": 2100, "github.com": 1260, "wikipedia.org": 540]
-    let view: NSView = what == "card" ? NSHostingView(rootView: CardView(notice: Notice(id: 1, rank: 4, time: t, title: "3 minutes left, Sam", text: "Push the fix, check the checkout once, then close the editor.", until: t + 174, canFinish: true), close: {}, finish: {}))
+    let view: NSView = what == "card" ? NSHostingView(rootView: CardView(notice: Notice(id: 1, rank: 4, time: t, title: "3 minutes left, Sam", text: "Finish that last paragraph, then hand it in.", until: t + 174, canFinish: true), close: {}, finish: {}))
         : NSHostingView(rootView: MenuView(m: m).clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous)))
     let w = NSWindow(contentRect: NSRect(origin: .zero, size: view.fittingSize), styleMask: .borderless, backing: .buffered, defer: false)
     w.isOpaque = false; w.backgroundColor = .clear; w.appearance = NSAppearance(named: dark ? .darkAqua : .aqua); w.contentView = view; view.layoutSubtreeIfNeeded()

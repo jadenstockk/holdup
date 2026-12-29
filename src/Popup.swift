@@ -6,9 +6,9 @@ func rgb(_ hex: Int) -> NSColor { NSColor(srgbRed: CGFloat(hex >> 16 & 255) / 25
 /// Soft colours, with a dark version of each.
 enum Look {
     static func both(_ light: Int, _ dark: Int) -> Color { Color(nsColor: NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? rgb(dark) : rgb(light) }) }
-    static let back = both(0xFFF8F1, 0x2B2228), card = both(0xFFFFFF, 0x382D34), ink = both(0x4B3440, 0xFBEFE6), soft = both(0x8A707B, 0xBFA9B2)
-    static let coral = both(0xE58B82, 0xF2A79E), blush = both(0xFBE0D8, 0x54404A), sage = both(0x7FA58A, 0x9CC5A8), line = both(0xF1E2D8, 0x4A3B43)
-    static let button = both(0xB9574F, 0xF2A79E), onButton = both(0xFFFFFF, 0x2B2228)
+    static let back = both(0xF3F6FF, 0x0D1230), card = both(0xFFFFFF, 0x18204A), ink = both(0x121D63, 0xEDF1FF), soft = both(0x5B6AA3, 0xA6B4E8)
+    static let accent = both(0x2349E3, 0x86A2FF), tint = both(0xDFE7FF, 0x2A3670), sky = both(0x1C7FB8, 0x7CCBF5), line = both(0xD9E2FB, 0x2A3568)
+    static let button = both(0x1D3FD8, 0x86A2FF), onButton = both(0xFFFFFF, 0x0D1230)
 }
 func picture(_ name: String, _ type: String) -> NSImage? {
     Bundle.main.url(forResource: name, withExtension: type).flatMap { NSImage(contentsOf: $0) } ?? NSImage(contentsOfFile: "assets/\(name).\(type)")
@@ -19,11 +19,20 @@ struct Pill: ButtonStyle {
     var strong = false
     func makeBody(configuration c: Configuration) -> some View {
         c.label.font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundStyle(strong ? Look.onButton : Look.ink)
-            .padding(.horizontal, 13).padding(.vertical, 6).background(Capsule().fill(strong ? Look.button : Look.blush)).opacity(c.isPressed ? 0.7 : 1).contentShape(Capsule())
+            .padding(.horizontal, 13).padding(.vertical, 6).background(Capsule().fill(strong ? Look.button : Look.tint)).opacity(c.isPressed ? 0.7 : 1).contentShape(Capsule())
     }
 }
 func clock(_ seconds: Double) -> String { let s = Int(max(0, seconds).rounded(.up)); return s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String(format: "%d:%02d", s / 60, s % 60) }
 
+/// The crayon star from the icon.
+struct Star: Shape {
+    func path(in r: CGRect) -> Path {
+        var p = Path(); let c = CGPoint(x: r.midX, y: r.midY)
+        p.move(to: CGPoint(x: r.midX, y: r.minY))
+        for end in [CGPoint(x: r.maxX, y: r.midY), CGPoint(x: r.midX, y: r.maxY), CGPoint(x: r.minX, y: r.midY), CGPoint(x: r.midX, y: r.minY)] { p.addQuadCurve(to: end, control: c) }
+        return p
+    }
+}
 struct CardView: View {
     let notice: Notice; var close: () -> Void, finish: () -> Void
     var body: some View {
@@ -33,7 +42,7 @@ struct CardView: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text(notice.title).font(.system(size: 14, weight: .bold, design: .rounded)).foregroundStyle(Look.ink)
                     Spacer(minLength: 6)
-                    if let u = notice.until { TimelineView(.periodic(from: .now, by: 1)) { _ in Text(clock(u - epoch())).font(.system(size: 13, weight: .semibold, design: .rounded)).monospacedDigit().foregroundStyle(Look.coral) } }
+                    if let u = notice.until { TimelineView(.periodic(from: .now, by: 1)) { _ in Text(clock(u - epoch())).font(.system(size: 13, weight: .semibold, design: .rounded)).monospacedDigit().foregroundStyle(Look.accent) } }
                 }
                 Text(notice.text).font(.system(size: 13, design: .rounded)).foregroundStyle(Look.soft).lineLimit(4).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 7) {

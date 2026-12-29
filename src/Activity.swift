@@ -148,7 +148,7 @@ func showTime(_ week: Bool) {
     let inner = width - 4, most = top.active + top.watching
     func row(_ name: String, _ s: Double, _ of: Double, _ note: String = "") -> String {
         let room = min(18, inner - 38), n = max(1, Int(s / of * Double(room)))
-        return pad(cut(name, 21), 22) + coral(String(repeating: "━", count: n)) + pad("", room - n) + "  " + pad(duration(s), 12) + dim(note)
+        return pad(cut(name, 21), 22) + blue(String(repeating: "━", count: n)) + pad("", room - n) + "  " + pad(duration(s), 12) + dim(note)
     }
     panel(week ? "This week" : "Today", [bold(duration(active)) + dim(" active") + (watching > 60 ? dim("  ·  ") + duration(watching) + dim(" watching") : "") + (week ? dim("  ·  \(duration(active / 7)) a day") : "")])
     panel("Apps", apps.prefix(8).map { row($0.name, $0.active + $0.watching, most, $0.watching > 60 && inner > 64 ? "\(duration($0.watching)) watched" : "") })
@@ -158,7 +158,7 @@ func showTime(_ week: Bool) {
         panel("Days", days.map { d in row(df.date(from: d.date).map { format($0, "EEE d MMM", .current) } ?? d.date, d.active + d.watching, peak) })
     } else {
         let peak = max(1, days[0].hours.max()!), bars = Array(" ▁▂▃▄▅▆▇█")
-        let line = days[0].hours.map { $0 == 0 ? faint("··") : coral(String(repeating: bars[max(1, Int(($0 / peak * 8).rounded()))], count: 2)) }.joined()
+        let line = days[0].hours.map { $0 == 0 ? faint("··") : blue(String(repeating: bars[max(1, Int(($0 / peak * 8).rounded()))], count: 2)) }.joined()
         panel("By hour", [line, dim(pad("0", 12) + pad("6", 12) + pad("12", 12) + "18")])
     }
     print("")

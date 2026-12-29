@@ -4,7 +4,7 @@ import Darwin
 
 let fancy = isatty(1) == 1 && getenv("NO_COLOR") == nil && String(cString: getenv("TERM") ?? strdup("dumb")) != "dumb"
 func paint(_ s: String, _ c: String) -> String { fancy ? "\u{1B}[\(c)m\(s)\u{1B}[0m" : s }
-func coral(_ s: String) -> String { paint(s, "38;5;216") }
+func blue(_ s: String) -> String { paint(s, "38;5;69") }
 func dim(_ s: String) -> String { paint(s, "38;5;245") }
 func faint(_ s: String) -> String { paint(s, "38;5;239") }
 func green(_ s: String) -> String { paint(s, "38;5;114") }
@@ -41,7 +41,7 @@ func spinning<T>(_ label: String, _ f: () throws -> T) rethrows -> T {
     var on = true; let gate = NSLock(), ended = DispatchSemaphore(value: 0)
     Thread.detachNewThread {
         let frames = Array("⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"); var i = 0
-        while gate.withLock({ on }) { print("\r  " + coral(String(frames[i % 10])) + " " + dim(label), terminator: ""); fflush(stdout); i += 1; usleep(80_000) }
+        while gate.withLock({ on }) { print("\r  " + blue(String(frames[i % 10])) + " " + dim(label), terminator: ""); fflush(stdout); i += 1; usleep(80_000) }
         print("\r\u{1B}[2K", terminator: ""); fflush(stdout); ended.signal()
     }
     defer { gate.withLock { on = false }; ended.wait() }
@@ -57,7 +57,7 @@ func prompt(_ label: String) -> String? {
 let handArt = ["....C.C..", "..C.C.C.C", "..C.C.C.C", "C.CCCCCCC", "CCCECCCEC", ".CBCCECCB", "..CCCCCCC", "...CCCCC."].map(Array.init)
 func logo(_ line: String, _ line2: String = "") {
     guard fancy else { print("\n  holdup  \(line)\n"); return }
-    let color: [Character: Int] = ["C": 230, "E": 95, "B": 217], words = ["", bold(coral("holdup")), dim(line), dim(line2)]
+    let color: [Character: Int] = ["C": 69, "E": 231, "B": 153], words = ["", bold(blue("holdup")), dim(line), dim(line2)]
     print("")
     for y in 0..<4 {
         let art = (0..<9).map { x -> String in
@@ -80,7 +80,7 @@ func dashboard(_ st: Status, _ f: Facts?) {
     if let p = st.pausedUntil { l.append(gold("● ") + "Break until \(format(p, "HH:mm", tz)), approved by your friend") }
     else if let m = st.mode, let e = st.modeEnd {
         let left = Int((e - epoch()) / 60)
-        l.append(coral("● ") + "\(m.name) until " + bold(format(e, "HH:mm", tz)) + dim("  ·  \(left / 60) h \(left % 60) min left"))
+        l.append(blue("● ") + "\(m.name) until " + bold(format(e, "HH:mm", tz)) + dim("  ·  \(left / 60) h \(left % 60) min left"))
     } else {
         l.append(green("● ") + "Free time. Nothing is blocked.")
         if let n = st.next { l.append(dim("  Next: \(n.name), \(format(n.until ?? 0, "EEE d MMM HH:mm", tz))")) }
@@ -101,7 +101,7 @@ func dashboard(_ st: Status, _ f: Facts?) {
     var t: [String] = today.prefix(7).map { e in
         let past = (e.end ?? 0) < epoch(), live = !past && (e.start ?? 0) <= epoch() && !e.allDay
         let text = pad(e.allDay ? "all day" : format(e.start ?? 0, "HH:mm", tz), 9) + cut(e.title, inner - 12)
-        return (live ? coral("▸ ") : "  ") + (past ? faint(text) : text)
+        return (live ? blue("▸ ") : "  ") + (past ? faint(text) : text)
     }
     if t.isEmpty { t = [dim(f.problem ?? "Nothing in your calendar")] }
     panel(tomorrow ? "Tomorrow" : "Today", t)
@@ -117,13 +117,13 @@ func dashboard(_ st: Status, _ f: Facts?) {
         })
     }
 }
-func say(_ text: String, _ color: (String) -> String = coral) {
+func say(_ text: String, _ color: (String) -> String = blue) {
     print(""); for l in wrap(text, width - 6) { print("  " + color("┃ ") + l) }; print("")
 }
 func followUp(_ st: Status) throws {
     guard let f = st.followUp else { return }
     say("Your last session: \(f.name). You said: \"\(cut(f.id, 160))\" Did you stick to it?")
-    let a = prompt("  " + coral("yes / partly / no") + dim("  (add a few words if you like, or Enter to skip)") + "\n  " + coral("› ")) ?? ""
+    let a = prompt("  " + blue("yes / partly / no") + dim("  (add a few words if you like, or Enter to skip)") + "\n  " + blue("› ")) ?? ""
     _ = try call(Request(cmd: "followup", answer: a)); if !a.isEmpty { print("  " + dim("Noted. That's how you'll spot patterns.") + "\n") }
 }
 func negotiate(_ first: String?, urgent: Bool = false) throws {
@@ -132,7 +132,7 @@ func negotiate(_ first: String?, urgent: Bool = false) throws {
     dashboard(st, f)
     guard let mode = st.mode, let end = st.modeEnd, st.pausedUntil == nil else { print(""); return }
     let tz = st.config.tz
-    let hurry = "  " + dim("Something live is broken? ") + coral("holdup urgent \"what's wrong\"") + "\n"
+    let hurry = "  " + dim("Something live is broken? ") + blue("holdup urgent \"what's wrong\"") + "\n"
     if !urgent {
         if first == nil { try followUp(st); st = try call(Request(cmd: "status")).status! }
         if let c = st.cooldownUntil { say("Take a breather. You can ask again at \(format(c, "HH:mm", tz)).", gold); print(hurry); return }
@@ -143,7 +143,7 @@ func negotiate(_ first: String?, urgent: Bool = false) throws {
     var next = first
     while true {
         let text: String
-        if let n = next { text = n; next = nil; print("  " + coral("› ") + n) } else { guard let t = prompt("  " + coral("› ")), !t.isEmpty else { print("\n  " + dim("Good call.") + "\n"); return }; text = t }
+        if let n = next { text = n; next = nil; print("  " + blue("› ") + n) } else { guard let t = prompt("  " + blue("› ")), !t.isEmpty else { print("\n  " + dim("Good call.") + "\n"); return }; text = t }
         let d: Decision
         do { d = try spinning("Thinking it over") { try call(Request(cmd: "say", text: text, facts: f, urgent: urgent ? true : nil)).decision! } }
         catch { say("\(error)", red); print("  " + dim("Really urgent? holdup emergency") + "\n"); return }
@@ -152,7 +152,7 @@ func negotiate(_ first: String?, urgent: Bool = false) throws {
         case "grant":
             say(d.message, green)
             let now = try call(Request(cmd: "status")).status!, g = now.grants.first { $0.id.split(separator: ",").contains(Substring(d.resources.first ?? "")) }
-            panel("Open", [green("● ") + cut(g?.name ?? "", width - 6), dim("Locks at ") + bold(format(g?.until ?? 0, "HH:mm", tz)) + dim("  ·  \(d.minutes) min  ·  finished early? ") + coral("holdup done")]); print(""); return
+            panel("Open", [green("● ") + cut(g?.name ?? "", width - 6), dim("Locks at ") + bold(format(g?.until ?? 0, "HH:mm", tz)) + dim("  ·  \(d.minutes) min  ·  finished early? ") + blue("holdup done")]); print(""); return
         default: say(d.message, d.decision == "later" ? gold : red); print("  " + dim("You can ask again in \(urgent ? 5 : mode.limits.cooldownMinutes) minutes.") + "\n"); return
         }
     }
@@ -164,11 +164,11 @@ func emergency(_ id: String?) throws {
     header(st)
     var pick = id
     if pick == nil {
-        panel("Emergency pass · \(mode.limits.emergencyMinutes) minutes, once per mode", st.resources.enumerated().map { coral(pad("\($0.offset + 1)", 4)) + cut($0.element.name, width - 8) })
-        guard let a = prompt("\n  Which one? " + coral("› ")), let n = Int(a), st.resources.indices.contains(n - 1) else { print("  " + dim("Nothing opened.") + "\n"); return }
+        panel("Emergency pass · \(mode.limits.emergencyMinutes) minutes, once per mode", st.resources.enumerated().map { blue(pad("\($0.offset + 1)", 4)) + cut($0.element.name, width - 8) })
+        guard let a = prompt("\n  Which one? " + blue("› ")), let n = Int(a), st.resources.indices.contains(n - 1) else { print("  " + dim("Nothing opened.") + "\n"); return }
         pick = st.resources[n - 1].id
     }
-    guard let why = prompt("  What's the emergency? " + coral("› ")), !why.isEmpty else { print("  " + dim("Nothing opened.") + "\n"); return }
+    guard let why = prompt("  What's the emergency? " + blue("› ")), !why.isEmpty else { print("  " + dim("Nothing opened.") + "\n"); return }
     let r = try call(Request(cmd: "emergency", text: why, resource: pick)).status!
     say("Open until \(format(r.grants.first { $0.id == pick }?.until ?? 0, "HH:mm", st.config.tz)). It's in your log.", green)
 }
@@ -178,7 +178,7 @@ func history() throws {
     header(st)
     let shown = all.filter { $0.kind != "followup" }.suffix(15)
     guard !shown.isEmpty else { panel("Requests", [dim("Nothing yet.")]); print(""); return }
-    let label: [String: (String, (String) -> String)] = ["grant": ("yes", green), "deny": ("no", red), "later": ("later", gold), "emergency": ("pass", gold), "friend": ("friend", coral), "abandoned": ("left", dim)]
+    let label: [String: (String, (String) -> String)] = ["grant": ("yes", green), "deny": ("no", red), "later": ("later", gold), "emergency": ("pass", gold), "friend": ("friend", blue), "abandoned": ("left", dim)]
     panel("Requests", shown.flatMap { e -> [String] in
         let (w, c) = label[e.kind] ?? (e.kind, dim)
         return [dim(pad(format(e.time, "d MMM HH:mm", tz), 14)) + c(pad(w, 8)) + cut(e.resource.split(separator: ",").map { names[String($0)] ?? String($0) }.joined(separator: " + "), width - 36) + dim(e.minutes > 0 ? "  \(e.minutes) min" : ""), pad("", 14) + faint(cut(e.reason, width - 19))]
@@ -186,7 +186,7 @@ func history() throws {
     let asks = all.filter { ["grant", "deny", "later", "emergency"].contains($0.kind) }
     guard asks.count >= 3 else { print("\n  " + dim("Patterns show up after a few requests.") + "\n"); return }
     func top<K: Hashable>(_ k: (Entry) -> K) -> [(K, Int)] { Dictionary(grouping: asks, by: k).map { ($0.key, $0.value.count) }.sorted { $0.1 > $1.1 } }
-    var p = top(\.category).prefix(5).map { dim(pad(cut($0.0.replacingOccurrences(of: "_", with: " "), 13), 14)) + coral(String(repeating: "━", count: max(1, $0.1 * 24 / asks.count))) + "  \($0.1)" }
+    var p = top(\.category).prefix(5).map { dim(pad(cut($0.0.replacingOccurrences(of: "_", with: " "), 13), 14)) + blue(String(repeating: "━", count: max(1, $0.1 * 24 / asks.count))) + "  \($0.1)" }
     let hour = top { format($0.time, "HH", tz) }[0], day = top { format($0.time, "EEEE", tz) }[0]
     p += ["", dim("You ask most around ") + bold(hour.0 + ":00") + dim(", and on ") + bold(day.0 + "s") + dim(".")]
     let checks = all.filter { $0.kind == "followup" }, kept = checks.filter { $0.note.lowercased().contains(": y") }.count
@@ -200,7 +200,7 @@ func showHelp() {
         ("Your schedule", [("holdup modes", "see your modes"), ("holdup set bedtime 22:30-06:00 daily", "change a mode, or make a new one"), ("holdup from focus 2027-02-08", "start it on a date"), ("holdup off bedtime", "switch one off, or on"), ("holdup block bedtime social", "block or allow something in a mode"), ("holdup allowance bedtime 10", "minutes the AI can give"), ("holdup rules bedtime \"...\"", "tell the AI how to judge"), ("holdup remove dinner", "delete a mode"), ("holdup holiday 2027-02-07", "gentler rules until then, or: holiday off")]),
         ("Screen time", [("holdup breaks 45", "a nudge after 45 minutes without a break, or off"), ("holdup goal 180", "a nudge after 180 minutes in a day, or off"), ("holdup sites on", "count time per website too")]),
         ("Settings", [("holdup setup", "answer the questions again"), ("holdup about me.txt", "what the AI knows about you, from a file"), ("holdup popup", "see what a reminder looks like"), ("holdup config > my.json", "save everything to a file"), ("holdup apply my.json", "use an edited file"), ("sudo holdup key", "change the OpenRouter key")]),
-    ] { print("\n  " + bold(title)); for (x, y) in rows { print("  " + coral(pad(x, 39)) + dim(y)) } }
+    ] { print("\n  " + bold(title)); for (x, y) in rows { print("  " + blue(pad(x, 39)) + dim(y)) } }
     print("")
 }
 func cli() throws {
