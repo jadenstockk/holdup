@@ -1,9 +1,11 @@
 # build output
 /holdup
+/Holdup.app/
 
 # personal: your settings and history
 config.json
 requests-backup.jsonl
+*.old
 *.key
 .DS_Store
 

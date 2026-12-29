@@ -3,7 +3,12 @@
 <plist version="1.0"><dict>
 <key>CFBundleIdentifier</key><string>local.holdup</string>
 <key>CFBundleName</key><string>holdup</string>
-<key>CFBundleShortVersionString</key><string>1.0</string>
+<key>CFBundleExecutable</key><string>holdup</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleIconFile</key><string>holdup</string>
+<key>CFBundleShortVersionString</key><string>2.0</string>
+<key>LSUIElement</key><true/>
+<key>NSAppleEventsUsageDescription</key><string>holdup asks your browser which site is in front, to count time per website. Only the site's name is kept, on this Mac.</string>
 <key>NSCalendarsFullAccessUsageDescription</key><string>holdup checks your schedule when you ask to open something.</string>
 <key>NSRemindersFullAccessUsageDescription</key><string>holdup checks your deadlines when you ask to open something.</string>
 </dict></plist>
